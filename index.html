@@ -1,0 +1,3224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LOST &amp; FOUND CHAOS! — Classroom Adventure</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & BASE RESET (ZERO EXTERNAL DEPENDENCIES)
+       ========================================================================= */
+    :root {
+      --ink: #1e293b;
+      --ink-soft: #475569;
+      --paper: #fffdf7;
+      --surface: #ffffff;
+
+      /* 4 Squad Colors */
+      --sq0-main: #8b5cf6; --sq0-dark: #5b21b6; --sq0-bg: #ede9fe; /* Team CAP */
+      --sq1-main: #f43f5e; --sq1-dark: #be123c; --sq1-bg: #ffe4e6; /* Team RED */
+      --sq2-main: #0ea5e9; --sq2-dark: #0369a1; --sq2-bg: #e0f2fe; /* Team PEG */
+      --sq3-main: #f59e0b; --sq3-dark: #b45309; --sq3-bg: #fef3c7; /* Team HEN */
+
+      /* UI Accents */
+      --yellow: #fde047;
+      --green: #4ade80;
+      --blue: #38bdf8;
+      --purple: #a78bfa;
+      --red: #fb7185;
+      --orange: #fb923c;
+
+      --border: 3px solid var(--ink);
+      --border-lg: 3.5px solid var(--ink);
+      --font: "Fredoka", "Nunito", "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", ui-rounded, system-ui, -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: var(--font);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 18%, rgba(254, 240, 138, 0.78) 0%, transparent 36%),
+        radial-gradient(circle at 88% 15%, rgba(186, 230, 253, 0.85) 0%, transparent 40%),
+        radial-gradient(circle at 82% 88%, rgba(251, 207, 232, 0.65) 0%, transparent 38%),
+        linear-gradient(180deg, #e0f2fe 0%, #f0fdf4 52%, #fefce8 100%);
+      overflow: hidden;
+    }
+
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    #roar-flash {
+      position: fixed;
+      inset: 0;
+      background: rgba(239, 68, 68, 0.55);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 9000;
+      transition: opacity 0.15s ease;
+    }
+    #roar-flash.active { opacity: 1; }
+
+    .rotate-hint {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--ink);
+      color: var(--yellow);
+      font-weight: 900;
+      font-size: 0.82rem;
+      padding: 6px 12px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================================
+       2. ROOT WIDESCREEN SHELL & COMPACT 64PX TOP HUD
+       ========================================================================= */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      padding: 8px 12px 10px;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .top-hud {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 64px;
+      min-height: 64px;
+      flex-shrink: 0;
+      background: rgba(255, 253, 247, 0.96);
+      border: var(--border-lg);
+      border-radius: 18px;
+      padding: 5px 10px;
+      box-shadow: 0 5px 0 rgba(30, 41, 59, 0.16);
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .hud-nav {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: #f1f5f9;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 3px;
+    }
+
+    .nav-pill {
+      font-family: var(--font);
+      font-weight: 900;
+      font-size: 0.76rem;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+    .nav-pill:hover { background: #e2e8f0; }
+    .nav-pill.active {
+      background: var(--yellow);
+      border-color: var(--ink);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    /* 4-Squad Compact Scoreboard */
+    .squad-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(98px, 1fr));
+      gap: 6px;
+      flex: 1;
+      max-width: 560px;
+      min-width: 0;
+    }
+
+    .squad-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 3px 6px;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      cursor: pointer;
+      background: #fff;
+      box-shadow: 0 3px 0 rgba(30, 41, 59, 0.16);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      min-width: 0;
+    }
+    .squad-card[data-squad="0"] { background: var(--sq0-bg); border-color: var(--sq0-dark); }
+    .squad-card[data-squad="1"] { background: var(--sq1-bg); border-color: var(--sq1-dark); }
+    .squad-card[data-squad="2"] { background: var(--sq2-bg); border-color: var(--sq2-dark); }
+    .squad-card[data-squad="3"] { background: var(--sq3-bg); border-color: var(--sq3-dark); }
+
+    .squad-card.active {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 0 0 3px #facc15, 0 5px 0 var(--ink);
+      border-color: var(--ink);
+    }
+    .squad-card.active::after {
+      content: "TURN";
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #facc15;
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      font-size: 0.56rem;
+      font-weight: 900;
+      padding: 0 6px;
+      line-height: 1.3;
+    }
+
+    .squad-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.05;
+      min-width: 0;
+    }
+    .squad-name {
+      font-size: 0.74rem;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .squad-fam {
+      font-size: 0.62rem;
+      font-weight: 800;
+      opacity: 0.78;
+    }
+
+    .squad-score-box {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .squad-stars {
+      font-size: 0.88rem;
+      font-weight: 900;
+      background: #fff;
+      border: 2px solid var(--ink);
+      border-radius: 7px;
+      padding: 2px 5px;
+      min-width: 34px;
+      text-align: center;
+    }
+    .squad-adj-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .mini-adj {
+      width: 19px;
+      height: 15px;
+      border: 1.8px solid var(--ink);
+      border-radius: 4px;
+      background: #fff;
+      font-weight: 900;
+      font-size: 0.68rem;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .mini-adj:hover { background: var(--yellow); }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .gp-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
+      font-weight: 900;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: #f1f5f9;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+    .gp-pill.connected { background: #bbf7d0; color: #14532d; }
+
+    /* =========================================================================
+       3. ARCADE BUTTONS & INTERACTIVE CONTROLS
+       ========================================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-family: var(--font);
+      font-weight: 900;
+      border: var(--border);
+      border-radius: 13px;
+      padding: 7px 12px;
+      cursor: pointer;
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 0.88rem;
+      line-height: 1.1;
+      white-space: nowrap;
+      box-shadow: 0 4px 0 var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+    }
+    .btn:hover:not(:disabled) { filter: brightness(1.04); transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-yellow { background: var(--yellow); }
+    .btn-green { background: var(--green); }
+    .btn-blue { background: var(--blue); color: #fff; text-shadow: 0 1.5px 0 rgba(0,0,0,0.28); }
+    .btn-purple { background: var(--purple); color: #fff; text-shadow: 0 1.5px 0 rgba(0,0,0,0.28); }
+    .btn-red { background: var(--red); color: #fff; text-shadow: 0 1.5px 0 rgba(0,0,0,0.28); }
+    .btn-orange { background: var(--orange); color: #fff; text-shadow: 0 1.5px 0 rgba(0,0,0,0.28); }
+
+    .gp-focus {
+      outline: 4px solid #facc15 !important;
+      outline-offset: 2px;
+      transform: scale(1.03);
+      z-index: 10;
+    }
+
+    /* =========================================================================
+       4. MAIN STAGE & SHARED HORIZONTAL SPLIT
+       ========================================================================= */
+    .stage-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: rgba(255, 253, 247, 0.95);
+      border: var(--border-lg);
+      border-radius: 22px;
+      padding: 12px 14px;
+      box-shadow: 0 7px 0 rgba(30, 41, 59, 0.14);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      gap: 10px;
+    }
+    .screen.active { display: flex; }
+
+    .mode-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 3px dashed #cbd5e1;
+      flex-shrink: 0;
+    }
+    .mode-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .mode-pill {
+      font-size: clamp(0.95rem, 1.6vw, 1.25rem);
+      font-weight: 900;
+      padding: 4px 12px;
+      border: var(--border);
+      border-radius: 12px;
+      background: var(--yellow);
+      box-shadow: 0 3px 0 var(--ink);
+      white-space: nowrap;
+    }
+    .badge {
+      font-size: 0.84rem;
+      font-weight: 900;
+      background: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 4px 11px;
+      white-space: nowrap;
+    }
+
+    .tab-pills {
+      display: inline-flex;
+      background: #e2e8f0;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .tab-pill {
+      font-family: var(--font);
+      font-weight: 900;
+      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: 9px;
+      border: 2px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-pill.active {
+      background: var(--yellow);
+      border-color: var(--ink);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    /* 58% Left / 42% Right Horizontal Split */
+    .split-arena {
+      display: grid;
+      grid-template-columns: 1.38fr 1fr;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+      align-items: stretch;
+    }
+
+    /* =========================================================================
+       5. HOME HUB (HORIZONTAL DASHBOARD)
+       ========================================================================= */
+    .home-split {
+      display: grid;
+      grid-template-columns: 0.92fr 1.28fr;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .home-left {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .hero-banner {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(135deg, #38bdf8 0%, #6366f1 55%, #ec4899 100%);
+      border: var(--border-lg);
+      border-radius: 20px;
+      padding: 16px 18px;
+      color: #fff;
+      box-shadow: 0 6px 0 var(--ink);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-tag {
+      display: inline-block;
+      background: var(--yellow);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 900;
+      padding: 3px 10px;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+    .hero-title {
+      margin: 8px 0 4px;
+      font-size: clamp(1.7rem, 3.2vw, 2.7rem);
+      font-weight: 900;
+      line-height: 1.03;
+      text-shadow: 0 4px 0 var(--ink), 2px 2px 0 var(--ink);
+    }
+    .hero-sub {
+      margin: 0;
+      font-size: clamp(0.84rem, 1.2vw, 0.98rem);
+      font-weight: 700;
+      line-height: 1.35;
+      opacity: 0.96;
+    }
+    .hero-floaters {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .floater-box {
+      width: 62px;
+      height: 62px;
+      background: rgba(255,255,255,0.95);
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 5px;
+      box-shadow: 0 4px 0 var(--ink);
+      animation: bob 2.4s ease-in-out infinite;
+    }
+    .floater-box:nth-child(2) { animation-delay: 0.4s; }
+    .floater-box:nth-child(3) { animation-delay: 0.8s; width: 72px; height: 72px; background: #fef08a; }
+
+    .host-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #fefce8;
+      border: var(--border-lg);
+      border-radius: 16px;
+      padding: 10px 12px;
+      box-shadow: 0 4px 0 rgba(30,41,59,0.14);
+    }
+
+    .home-right {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .mode-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border: var(--border-lg);
+      border-radius: 18px;
+      cursor: pointer;
+      text-align: left;
+      box-shadow: 0 6px 0 var(--ink);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      min-height: 0;
+    }
+    .mode-card:hover { transform: translateY(-3px); box-shadow: 0 9px 0 var(--ink); }
+    .mode-card:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+
+    .mode-card.m0 { background: linear-gradient(135deg, #fed7aa, #fef08a); flex-shrink: 0; padding: 10px 14px; }
+    .mode-card.m1 { background: linear-gradient(135deg, #bae6fd, #e0f2fe); }
+    .mode-card.m2 { background: linear-gradient(135deg, #fde68a, #fef3c7); }
+    .mode-card.m3 { background: linear-gradient(135deg, #bbf7d0, #dcfce7); }
+    .mode-card.m4 { background: linear-gradient(135deg, #fecdd3, #f5d0fe); }
+
+    .mode-icon {
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
+      background: #fff;
+      border: 3px solid var(--ink);
+      border-radius: 15px;
+      padding: 5px;
+      box-shadow: 0 3px 0 rgba(30,41,59,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mode-meta h2 {
+      margin: 2px 0;
+      font-size: clamp(1rem, 1.6vw, 1.32rem);
+      font-weight: 900;
+      line-height: 1.1;
+    }
+    .mode-meta p {
+      margin: 0;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+      line-height: 1.25;
+    }
+    .mode-tag {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      border: 2px solid var(--ink);
+      background: #fff;
+    }
+
+    /* =========================================================================
+       6. MODE 1: WARM-UP FLASHCARDS (24 CARDS)
+       ========================================================================= */
+    .warmup-card-stage {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border: var(--border-lg);
+      border-radius: 20px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 0;
+    }
+    .warmup-art {
+      flex: 1;
+      min-height: 0;
+      width: min(260px, 42vh);
+      max-height: 240px;
+      background: #fff;
+      border: 3.5px solid var(--ink);
+      border-radius: 22px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 0 rgba(30,41,59,0.16);
+      cursor: pointer;
+    }
+    .warmup-word {
+      font-size: clamp(1.9rem, 3.8vw, 3rem);
+      font-weight: 900;
+      text-align: center;
+      line-height: 1.05;
+    }
+    .warmup-right {
+      background: #f8fafc;
+      border: var(--border-lg);
+      border-radius: 20px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+    .warmup-jump-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .wu-tile {
+      background: #fff;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 5px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.12s ease;
+    }
+    .wu-tile:hover { transform: translateY(-2px); background: #fefce8; }
+    .wu-tile.active { background: var(--yellow); box-shadow: 0 3px 0 var(--ink); }
+
+    /* =========================================================================
+       7. MODE 2: HIDE & SEEK CHAOS
+       ========================================================================= */
+    .scene-stage {
+      position: relative;
+      background: linear-gradient(180deg, #dbeafe 0%, #eff6ff 62%, #fed7aa 62%, #fdba74 100%);
+      border: var(--border-lg);
+      border-radius: 20px;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: inset 0 -10px 0 rgba(194,65,12,0.15);
+    }
+    .scene-svg-wrap {
+      width: 100%;
+      max-width: 520px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+    .curtain-overlay {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(90deg, #ef4444 0px, #ef4444 34px, #dc2626 34px, #dc2626 68px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: #fff;
+      z-index: 10;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      padding: 16px;
+      text-align: center;
+    }
+    .curtain-overlay.open { transform: translateY(-105%); pointer-events: none; }
+    .curtain-num {
+      font-size: clamp(3rem, 7vw, 5rem);
+      font-weight: 900;
+      text-shadow: 0 6px 0 var(--ink);
+      line-height: 1;
+    }
+
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 0;
+    }
+    .speech-bubble {
+      background: #fff;
+      border: var(--border-lg);
+      border-radius: 18px;
+      padding: 12px 14px;
+      box-shadow: 0 5px 0 rgba(30,41,59,0.14);
+    }
+    .question-text {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.3vw, 1.85rem);
+      font-weight: 900;
+      line-height: 1.2;
+    }
+    .hl-word {
+      color: #e11d48;
+      text-decoration: underline wavy #facc15;
+      text-underline-offset: 4px;
+    }
+
+    .prep-choices {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .choice-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 10px 6px;
+      border: var(--border-lg);
+      border-radius: 18px;
+      background: #fff;
+      cursor: pointer;
+      font-family: var(--font);
+      font-weight: 900;
+      font-size: clamp(1rem, 1.7vw, 1.35rem);
+      box-shadow: 0 6px 0 var(--ink);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.14s ease;
+    }
+    .choice-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 0 var(--ink); }
+    .choice-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+    .choice-btn.prep-in { background: #dcfce7; }
+    .choice-btn.prep-on { background: #e0f2fe; }
+    .choice-btn.prep-under { background: #fef3c7; }
+    .choice-btn.correct { background: var(--green) !important; animation: popWin 0.4s ease; }
+    .choice-btn.wrong { background: #fda4af !important; animation: shakeX 0.35s ease; }
+
+    .answer-banner {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: linear-gradient(135deg, #fef08a, #bbf7d0);
+      border: var(--border-lg);
+      border-radius: 18px;
+      padding: 12px 14px;
+      box-shadow: 0 5px 0 var(--ink);
+    }
+    .answer-banner.show { display: flex; }
+    .answer-sentence {
+      margin: 0;
+      font-size: clamp(1.15rem, 2.2vw, 1.65rem);
+      font-weight: 900;
+      text-align: center;
+    }
+
+    /* =========================================================================
+       8. MODE 3: PHONICS BLITZ & 12-TILE MATCH BOARD
+       ========================================================================= */
+    .phonics-stage-card {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border: var(--border-lg);
+      border-radius: 20px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 0;
+    }
+    .phonics-art {
+      width: min(200px, 32vh);
+      height: min(200px, 32vh);
+      background: #fff;
+      border: 3.5px solid var(--ink);
+      border-radius: 20px;
+      padding: 10px;
+      box-shadow: 0 5px 0 rgba(30,41,59,0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chopper-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .chop-tile {
+      width: 62px;
+      height: 62px;
+      border-radius: 15px;
+      border: 3.5px solid var(--ink);
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 900;
+      box-shadow: 0 4px 0 var(--ink);
+      cursor: pointer;
+      transition: transform 0.16s ease, background 0.16s ease;
+    }
+    .chop-tile.lit { background: var(--yellow); transform: scale(1.18) translateY(-5px); color: #be123c; }
+    .chop-tile.done { background: var(--green); color: var(--ink); }
+
+    .blitz-options {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: 10px;
+      flex: 1;
+      min-height: 0;
+    }
+    .word-btn {
+      font-size: clamp(1.5rem, 3vw, 2.3rem);
+      border-radius: 18px;
+      letter-spacing: 0.04em;
+    }
+    .rhyme-part { color: #e11d48; }
+
+    .match-split {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+    .match-board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 9px;
+      min-height: 0;
+    }
+    .match-card {
+      border: var(--border-lg);
+      border-radius: 15px;
+      background: linear-gradient(135deg, #6366f1, #38bdf8);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      box-shadow: 0 5px 0 var(--ink);
+      transition: transform 0.14s ease, background 0.16s ease;
+      font-weight: 900;
+      min-height: 0;
+    }
+    .match-card:hover { transform: translateY(-2px); }
+    .match-card.revealed { background: #fff; }
+    .match-card.selected { background: #fef08a; transform: scale(1.04); }
+    .match-card.matched { background: #bbf7d0; border-color: #15803d; opacity: 0.85; pointer-events: none; }
+    .match-side {
+      background: #f8fafc;
+      border: var(--border-lg);
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* =========================================================================
+       9. MODE 4: 5-BOX CROSSWORD RELAY
+       ========================================================================= */
+    .cw-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(135deg, #f0fdf4, #eff6ff);
+      border: var(--border-lg);
+      border-radius: 20px;
+      padding: 10px 12px;
+      min-height: 0;
+    }
+    .baton-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .kid-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 2.5px solid var(--ink);
+      background: #fff;
+      font-weight: 900;
+      font-size: 0.78rem;
+      transition: all 0.18s ease;
+    }
+    .kid-pill.current { background: var(--yellow); transform: scale(1.08); box-shadow: 0 3px 0 var(--ink); }
+    .kid-pill.done { background: var(--green); }
+
+    .cw-matrix {
+      display: grid;
+      grid-template-columns: repeat(4, min(72px, 12.5vh));
+      grid-template-rows: repeat(4, min(72px, 12.5vh));
+      gap: 7px;
+      align-items: center;
+      justify-items: center;
+    }
+    .cw-clue {
+      width: min(72px, 12.5vh);
+      height: min(72px, 12.5vh);
+      background: #fff;
+      border: 3px solid var(--ink);
+      border-radius: 14px;
+      padding: 4px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 0 rgba(30,41,59,0.18);
+    }
+    .cw-arrow {
+      position: absolute;
+      background: var(--yellow);
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.82rem;
+      font-weight: 900;
+    }
+    .cw-arrow.down { bottom: -11px; left: 50%; transform: translateX(-50%); }
+    .cw-arrow.right { right: -11px; top: 50%; transform: translateY(-50%); }
+
+    .cw-box {
+      width: min(72px, 12.5vh);
+      height: min(72px, 12.5vh);
+      border: 3.5px solid var(--ink);
+      border-radius: 14px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 rgba(30,41,59,0.16);
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .cw-box.selected {
+      background: #fef08a;
+      border-color: #e11d48;
+      transform: scale(1.07);
+      box-shadow: 0 0 0 3px rgba(244,63,94,0.25), 0 5px 0 var(--ink);
+    }
+    .cw-box.filled { background: #bbf7d0; color: #14532d; }
+
+    .stopwatch-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f8fafc;
+      border: var(--border);
+      border-radius: 14px;
+      padding: 6px 10px;
+    }
+    .stopwatch-val {
+      font-size: 1.15rem;
+      font-weight: 900;
+      background: var(--ink);
+      color: var(--green);
+      padding: 4px 10px;
+      border-radius: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .letter-tray {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .letter-tile {
+      height: min(58px, 9.5vh);
+      border: var(--border-lg);
+      border-radius: 14px;
+      background: #fff;
+      font-family: var(--font);
+      font-size: 1.7rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 var(--ink);
+      transition: transform 0.1s ease, background 0.14s ease;
+    }
+    .letter-tile:hover { background: #fef08a; transform: translateY(-2px); }
+    .letter-tile:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+    .letter-tile.wrong { background: #fda4af; animation: shakeX 0.35s ease; }
+
+    /* =========================================================================
+       10. MODE 5: BOSS FINALE — 20 KIDS VS. PHONICS MONSTER
+       ========================================================================= */
+    .monster-chamber {
+      position: relative;
+      background: radial-gradient(circle at 50% 38%, #4c1d95 0%, #1e1b4b 100%);
+      border: var(--border-lg);
+      border-radius: 20px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: #fff;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .boss-top-bars {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .boss-hp-box {
+      background: #fff1f2;
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .hp-track {
+      width: 100%;
+      height: 13px;
+      background: #e2e8f0;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ef4444, #f97316);
+      transition: width 0.35s ease;
+    }
+    .monster-wrap {
+      width: min(175px, 26vh);
+      height: min(175px, 26vh);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: monsterFloat 2.2s ease-in-out infinite;
+    }
+    .monster-wrap.hit { animation: shakeX 0.4s ease; filter: brightness(1.6); }
+    .monster-wrap.stunned { animation: monsterDizzy 1.1s ease-in-out infinite; }
+
+    .treasure-shelf {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255,253,247,0.95);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      padding: 6px 8px;
+    }
+    .treasure-icons {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .t-slot {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 2px solid #cbd5e1;
+      background: #f1f5f9;
+      padding: 2px;
+      opacity: 0.35;
+      filter: grayscale(1);
+      transition: all 0.3s ease;
+    }
+    .t-slot.rescued {
+      opacity: 1;
+      filter: none;
+      background: #bbf7d0;
+      border-color: var(--ink);
+      transform: scale(1.08);
+    }
+
+    .boss-action-panel {
+      background: #fff;
+      border: var(--border-lg);
+      border-radius: 20px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 0;
+    }
+    .boss-prompt-box {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #f8fafc;
+      border: 3px dashed #cbd5e1;
+      border-radius: 16px;
+      padding: 10px;
+    }
+
+    /* =========================================================================
+       11. MODALS, TOAST & ANIMATIONS
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 500;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 600px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #fffdf7;
+      border: 4px solid var(--ink);
+      border-radius: 24px;
+      padding: 18px 20px;
+      box-shadow: 0 10px 0 var(--ink);
+      animation: popIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .modal-card.wide { max-width: 820px; }
+
+    .spinner-display {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .spin-drum {
+      background: linear-gradient(180deg, #fef08a, #fde047);
+      border: 3.5px solid var(--ink);
+      border-radius: 18px;
+      padding: 14px 10px;
+      text-align: center;
+      box-shadow: 0 5px 0 var(--ink);
+    }
+    .spin-drum.voice { background: linear-gradient(180deg, #ddd6fe, #c4b5fd); }
+    .spin-val { font-size: clamp(1.6rem, 4vw, 2.7rem); font-weight: 900; margin-top: 6px; }
+
+    .podium-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .podium-col {
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 10px 6px;
+      text-align: center;
+      box-shadow: 0 4px 0 var(--ink);
+    }
+
+    .toast-pop {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: var(--ink);
+      color: var(--yellow);
+      border: 3px solid var(--yellow);
+      border-radius: 999px;
+      padding: 8px 20px;
+      font-weight: 900;
+      font-size: 0.96rem;
+      z-index: 950;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+    }
+    .toast-pop.show { transform: translateX(-50%) translateY(0); }
+
+    @keyframes bob { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-7px) rotate(2deg); } }
+    @keyframes monsterFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    @keyframes monsterDizzy { 0%,100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+    @keyframes shakeX { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px)} 50%{transform:translateX(7px)} 75%{transform:translateX(-5px)} }
+    @keyframes popIn { 0%{transform:scale(0.86);opacity:0} 100%{transform:scale(1);opacity:1} }
+    @keyframes popWin { 0%{transform:scale(1)} 45%{transform:scale(1.08)} 100%{transform:scale(1)} }
+
+    /* Graceful Portrait Phone Fallback */
+    @media (orientation: portrait) and (max-width: 760px) {
+      html, body { overflow-y: auto; height: auto; }
+      .rotate-hint { display: flex; }
+      .app-shell { height: auto; min-height: 100dvh; overflow: visible; }
+      .top-hud { height: auto; flex-wrap: wrap; }
+      .hud-nav { display: none; }
+      .squad-bar { grid-template-columns: repeat(2, 1fr); max-width: 100%; }
+      .home-split, .split-arena, .match-split { grid-template-columns: 1fr; }
+      .mode-grid { grid-template-columns: 1fr; grid-template-rows: auto; }
+      .match-board { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fx-canvas"></canvas>
+  <div id="roar-flash"></div>
+  <div id="toast" class="toast-pop"></div>
+
+  <div class="rotate-hint">📱 Rotate horizontally for the best widescreen classroom view!</div>
+
+  <div class="app-shell" id="app-root">
+    <!-- =======================================================================
+         COMPACT 64PX SINGLE-ROW TOP HUD BAR
+         ======================================================================= -->
+    <header class="top-hud">
+      <div class="hud-left">
+        <button class="btn btn-yellow" data-action="nav" data-target="home" title="Home Hub">🏠</button>
+        <nav class="hud-nav" id="hud-nav">
+          <button class="nav-pill" data-action="nav" data-target="warmup">🃏 Warm-Up</button>
+          <button class="nav-pill" data-action="nav" data-target="hideseek">🔎 Hide &amp; Seek</button>
+          <button class="nav-pill" data-action="nav" data-target="phonics">⚡ Phonics</button>
+          <button class="nav-pill" data-action="nav" data-target="crossword">🏁 Crossword</button>
+          <button class="nav-pill" data-action="nav" data-target="boss">👾 Boss Finale</button>
+        </nav>
+      </div>
+
+      <!-- 4 Squad Scoreboard Pills (20 Kids = 4 Squads of 5) -->
+      <div class="squad-bar" id="squad-bar"></div>
+
+      <!-- Teacher Controls -->
+      <div class="hud-right">
+        <button class="btn btn-purple" data-action="open-spinner" title="Shortcut: R">🎡 SPIN #1–5</button>
+        <button class="btn btn-green" id="btn-sound" data-action="toggle-sound" title="Toggle Sound & Voice">🔊</button>
+        <button class="btn" data-action="toggle-fullscreen" title="Fullscreen">⛶</button>
+        <span class="gp-pill" id="gp-status">🎮 PS5</span>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         MAIN WIDESCREEN STAGE
+         ======================================================================= -->
+    <main class="stage-panel">
+      <!-- ==================== HOME HUB ==================== -->
+      <section class="screen active" id="screen-home">
+        <div class="home-split">
+          <div class="home-left">
+            <div class="hero-banner">
+              <div>
+                <span class="hero-tag">⭐ KIDS DUO • 20-KID WIDESCREEN ARCADE ⭐</span>
+                <h1 class="hero-title">LOST &amp; FOUND CHAOS!</h1>
+                <p class="hero-sub">Practice <strong>in / on / under</strong>, smash <strong>-ap / -ed / -eg / -en</strong> phonics, race the <strong>5-Box Crossword Relay</strong>, and defeat the Phonics Monster together!</p>
+              </div>
+              <div class="hero-floaters" id="home-floaters"></div>
+            </div>
+
+            <div class="host-bar">
+              <div style="font-size:0.8rem; font-weight:800; color:var(--ink-soft);">
+                <strong>Shortcuts:</strong> 1–4 Answer • Space Speak/Next • R Spinner • PS5 Ready
+              </div>
+              <div style="display:flex; gap:6px; flex-shrink:0;">
+                <button class="btn btn-blue" data-action="open-guide">📖 Teacher Guide</button>
+                <button class="btn btn-red" data-action="reset-scores">🔄 Reset ★</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="home-right">
+            <button class="mode-card m0" data-action="nav" data-target="warmup">
+              <div class="mode-icon" id="icon-m0" style="width:52px; height:52px;"></div>
+              <div class="mode-meta">
+                <span class="mode-tag">MODE 1 • 24 FLASHCARDS</span>
+                <h2 style="font-size:1.1rem;">Warm-Up Flashcards (School • Prepositions • Phonics)</h2>
+              </div>
+            </button>
+
+            <div class="mode-grid">
+              <button class="mode-card m1" data-action="nav" data-target="hideseek">
+                <div class="mode-icon" id="icon-m1"></div>
+                <div class="mode-meta">
+                  <span class="mode-tag">MODE 2 • ROUND 1</span>
+                  <h2>Hide &amp; Seek Chaos</h2>
+                  <p>"Where is my pen?" + 1→10 Curtain &amp; +2★ Chant Bonus!</p>
+                </div>
+              </button>
+
+              <button class="mode-card m2" data-action="nav" data-target="phonics">
+                <div class="mode-icon" id="icon-m2"></div>
+                <div class="mode-meta">
+                  <span class="mode-tag">MODE 3 • ROUND 2</span>
+                  <h2>Phonics Blitz &amp; Match</h2>
+                  <p>Sound-Chop Blitz + 12-Tile Classroom Match Board!</p>
+                </div>
+              </button>
+
+              <button class="mode-card m3" data-action="nav" data-target="crossword">
+                <div class="mode-icon" id="icon-m3"></div>
+                <div class="mode-meta">
+                  <span class="mode-tag">MODE 4 • ROUND 2B</span>
+                  <h2>5-Box Crossword Relay</h2>
+                  <p>All 5 worksheet grids with Kid #1–#5 Baton &amp; Stopwatch!</p>
+                </div>
+              </button>
+
+              <button class="mode-card m4" data-action="nav" data-target="boss">
+                <div class="mode-icon" id="icon-m4"></div>
+                <div class="mode-meta">
+                  <span class="mode-tag">MODE 5 • CO-OP FINALE</span>
+                  <h2>vs. Phonics Monster</h2>
+                  <p>20 Kids Co-op: Stun Monster, Rescue 10 Items &amp; ROAR Freeze!</p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MODE 1: WARM-UP FLASHCARDS ==================== -->
+      <section class="screen" id="screen-warmup">
+        <div class="mode-topbar">
+          <div class="mode-title-group">
+            <span class="mode-pill" style="background:#fed7aa;">🃏 WARM-UP FLASHCARDS</span>
+            <span class="badge" id="wu-counter">Card 1 / 24</span>
+          </div>
+          <div class="tab-pills" id="wu-tabs">
+            <button class="tab-pill active" data-action="wu-filter" data-filter="all">All (24)</button>
+            <button class="tab-pill" data-action="wu-filter" data-filter="school">🎒 School (10)</button>
+            <button class="tab-pill" data-action="wu-filter" data-filter="prep">📦 Prep (3)</button>
+            <button class="tab-pill" data-action="wu-filter" data-filter="phonics">🔤 Phonics (11)</button>
+          </div>
+        </div>
+
+        <div class="split-arena">
+          <div class="warmup-card-stage">
+            <div class="warmup-art" id="wu-big-art" data-action="wu-speak" title="Tap to Speak"></div>
+            <div class="warmup-word" id="wu-big-word">pen</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+              <button class="btn" data-action="wu-prev">⬅️ Prev</button>
+              <button class="btn btn-blue" data-action="wu-speak">🔊 SPEAK</button>
+              <button class="btn btn-yellow" data-action="wu-toggle-word">👁️ Hide/Show Word</button>
+              <button class="btn btn-purple" data-action="wu-shuffle">🔀 Shuffle</button>
+              <button class="btn btn-green" data-action="wu-next">Next ➡️</button>
+            </div>
+          </div>
+
+          <div class="warmup-right">
+            <div style="font-size:0.82rem; font-weight:900; color:var(--ink-soft);">TAP ANY CARD TO JUMP &amp; SPEAK:</div>
+            <div class="warmup-jump-grid" id="wu-jump-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MODE 2: HIDE & SEEK CHAOS ==================== -->
+      <section class="screen" id="screen-hideseek">
+        <div class="mode-topbar">
+          <div class="mode-title-group">
+            <span class="mode-pill">🔎 HIDE &amp; SEEK CHAOS</span>
+            <span class="badge" id="hs-progress">Round 1 / 12</span>
+          </div>
+          <div style="display:flex; gap:7px;">
+            <button class="btn btn-red" data-action="hs-curtain">🙈 Close Eyes! 1→10</button>
+            <button class="btn btn-blue" data-action="hs-speak">🗣️ Speak</button>
+            <button class="btn" data-action="hs-next">⏭️ Next</button>
+          </div>
+        </div>
+
+        <div class="split-arena">
+          <div class="scene-stage">
+            <div class="scene-svg-wrap" id="hs-scene-svg"></div>
+            <div class="curtain-overlay open" id="hs-curtain">
+              <div style="font-size:1.35rem; font-weight:900;">🙈 CLOSE YOUR EYES! COUNT TO TEN!</div>
+              <div class="curtain-num" id="hs-curtain-num">1</div>
+              <button class="btn btn-yellow" data-action="hs-curtain-skip">✨ OPEN NOW!</button>
+            </div>
+          </div>
+
+          <div class="right-col">
+            <div class="speech-bubble">
+              <div style="font-size:0.78rem; font-weight:900; color:#64748b; margin-bottom:4px;">ACTIVE SQUAD ASKS TOGETHER:</div>
+              <p class="question-text" id="hs-question">Where is my <span class="hl-word">pen</span>?</p>
+            </div>
+
+            <div class="prep-choices" id="hs-choices">
+              <button class="choice-btn prep-in" data-action="hs-pick" data-prep="in">
+                <div style="width:54px;height:54px;" id="mini-prep-in"></div>
+                <span>1. IN</span>
+              </button>
+              <button class="choice-btn prep-on" data-action="hs-pick" data-prep="on">
+                <div style="width:54px;height:54px;" id="mini-prep-on"></div>
+                <span>2. ON</span>
+              </button>
+              <button class="choice-btn prep-under" data-action="hs-pick" data-prep="under">
+                <div style="width:54px;height:54px;" id="mini-prep-under"></div>
+                <span>3. UNDER</span>
+              </button>
+            </div>
+
+            <div class="answer-banner" id="hs-answer-banner">
+              <p class="answer-sentence" id="hs-answer-text">It's on your book!</p>
+              <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+                <button class="btn btn-yellow" data-action="hs-chant-bonus">📣 +2 ★ SQUAD CHANT BONUS!</button>
+                <button class="btn btn-green" data-action="hs-next-turn">Next Round ➡️</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MODE 3: PHONICS BLITZ & MATCH ==================== -->
+      <section class="screen" id="screen-phonics">
+        <div class="mode-topbar">
+          <div class="mode-title-group">
+            <span class="mode-pill">⚡ PHONICS BLITZ &amp; MATCH</span>
+            <span class="badge" id="ph-streak">🔥 Streak: 0</span>
+          </div>
+          <div class="tab-pills">
+            <button class="tab-pill active" id="tab-blitz" data-action="ph-tab" data-tab="blitz">🪓 Sound Chop Blitz</button>
+            <button class="tab-pill" id="tab-match" data-action="ph-tab" data-tab="match">🧩 12-Tile Match Board</button>
+          </div>
+        </div>
+
+        <!-- Sub-mode A: Sound Chop Blitz -->
+        <div id="ph-blitz-view" class="split-arena">
+          <div class="phonics-stage-card">
+            <div style="display:flex; gap:8px; align-items:center;">
+              <span class="badge" id="blitz-family">Family: -ap</span>
+              <button class="btn btn-blue" data-action="blitz-chop">🪓 CHOP IT!</button>
+            </div>
+            <div class="phonics-art" id="blitz-art"></div>
+            <div class="chopper-row" id="blitz-chopper"></div>
+          </div>
+
+          <div class="right-col">
+            <div class="blitz-options" id="blitz-options"></div>
+            <div id="blitz-next-wrap" style="display:none;">
+              <button class="btn btn-green" data-action="blitz-next" style="width:100%; font-size:1.05rem; padding:10px;">Next Phonics Word ➡️</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-mode B: 12-Tile Match Board -->
+        <div id="ph-match-view" class="match-split" style="display:none;">
+          <div class="match-board" id="match-board"></div>
+          <div class="match-side">
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <span class="badge" id="match-progress" style="text-align:center;">Pairs: 0 / 6</span>
+              <button class="btn btn-yellow" id="match-mode-btn" data-action="match-toggle-mode" style="white-space:normal;">👁️ Open-Face Speed</button>
+              <button class="btn btn-purple" data-action="match-new" style="white-space:normal;">🔄 New 6 Pairs</button>
+            </div>
+            <div style="font-size:0.8rem; font-weight:800; color:var(--ink-soft); text-align:center;">
+              Match each picture to its phonics word to earn +1 ★ for the active squad!
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MODE 4: 5-BOX CROSSWORD RELAY ==================== -->
+      <section class="screen" id="screen-crossword">
+        <div class="mode-topbar">
+          <div class="mode-title-group">
+            <span class="mode-pill">🏁 5-BOX CROSSWORD RELAY</span>
+            <div style="display:flex; gap:4px;" id="cw-puzzle-tabs"></div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-blue" data-action="cw-speak">🗣️ Clues</button>
+            <button class="btn btn-yellow" data-action="cw-hint">💡 Hint</button>
+            <button class="btn btn-orange" data-action="cw-reset">🔄 Reset</button>
+          </div>
+        </div>
+
+        <div class="split-arena">
+          <div class="cw-stage">
+            <div class="baton-row" id="cw-batons"></div>
+            <div class="cw-matrix" id="cw-matrix"></div>
+            <div style="font-size:0.82rem; font-weight:800; color:var(--ink-soft);" id="cw-clue-label">
+              Tap a picture clue to hear the word!
+            </div>
+          </div>
+
+          <div class="right-col">
+            <div class="stopwatch-bar">
+              <div class="stopwatch-val">⏱️ <span id="cw-timer">00.0</span>s</div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-green" id="cw-timer-btn" data-action="cw-timer-toggle">▶️ Start</button>
+                <button class="btn" data-action="cw-timer-reset">⏹️ 0.0</button>
+              </div>
+            </div>
+
+            <div class="speech-bubble" style="padding:9px 12px;">
+              <div style="font-weight:900; font-size:0.94rem;" id="cw-status">Kid #1: Tap a letter for the glowing box!</div>
+            </div>
+
+            <div class="letter-tray" id="cw-keypad"></div>
+
+            <div id="cw-complete-bar" style="display:none; align-items:center; justify-content:space-between; gap:8px; background:#bbf7d0; border:3px solid var(--ink); border-radius:14px; padding:8px 10px;">
+              <span style="font-weight:900; font-size:0.92rem;" id="cw-complete-text">🎉 COMPLETE!</span>
+              <button class="btn btn-yellow" data-action="cw-cheer">📣 SQUAD LOCK-IN CHEER! (+3 ★)</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== MODE 5: BOSS FINALE ==================== -->
+      <section class="screen" id="screen-boss">
+        <div class="mode-topbar">
+          <div class="mode-title-group">
+            <span class="mode-pill" style="background:#fda4af;">👾 BOSS: 20 KIDS vs. PHONICS MONSTER!</span>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn" data-action="boss-restart">🔄 Restart Boss</button>
+          </div>
+        </div>
+
+        <div class="split-arena">
+          <div class="monster-chamber">
+            <div class="boss-top-bars">
+              <div class="boss-hp-box">
+                <div style="display:flex; justify-content:space-between; font-weight:900; font-size:0.78rem;">
+                  <span>👾 MONSTER HP</span>
+                  <span id="boss-hp-text">100%</span>
+                </div>
+                <div class="hp-track"><div class="hp-fill" id="boss-hp-fill" style="width:100%;"></div></div>
+                <div style="display:flex; justify-content:space-between; font-weight:900; font-size:0.76rem;">
+                  <span>Wobbles:</span>
+                  <span id="boss-wobbles">🤍🤍🤍🤍🤍 (0/5)</span>
+                </div>
+              </div>
+              <button class="btn btn-red" data-action="boss-roar" style="height:100%; font-size:1rem; white-space:normal;">
+                🦖 ROAR! FREEZE!<br><span style="font-size:0.7rem;">(Stand on 1 LEG!)</span>
+              </button>
+            </div>
+
+            <div class="badge" id="boss-taunt" style="background:#fef08a; color:var(--ink);">"MWAHAHA! Solve my phonics shield!"</div>
+            <div class="monster-wrap" id="boss-monster-art"></div>
+
+            <div class="treasure-shelf">
+              <div style="font-weight:900; font-size:0.76rem; white-space:nowrap;">🎒 <span id="boss-rescued-count">0 / 10</span></div>
+              <div class="treasure-icons" id="boss-treasure-icons"></div>
+            </div>
+          </div>
+
+          <div class="boss-action-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <span class="badge" id="boss-step-pill" style="background:var(--yellow);">⚡ STEP 1: STUN THE MONSTER!</span>
+              <button class="btn btn-blue" data-action="boss-speak">🔊 Speak</button>
+            </div>
+
+            <div style="font-size:0.84rem; font-weight:800; color:var(--ink-soft);" id="boss-subtext">
+              All 20 kids shout the phonics word together to STUN the Monster!
+            </div>
+
+            <div class="boss-prompt-box" id="boss-prompt-box"></div>
+            <div class="prep-choices" id="boss-choices"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================================
+       MODALS: SPINNER, TEACHER GUIDE, ROAR FREEZE, GRAND VICTORY
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-spinner">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="margin:0; font-size:1.4rem;">🎡 CLASSROOM SPINNER!</h2>
+        <button class="btn" data-action="close-modals">✕</button>
+      </div>
+      <p style="margin:6px 0 0; font-weight:700; color:var(--ink-soft);">Picks Kid #1–#5 from every squad + a silly Voice Challenge!</p>
+      <div class="spinner-display">
+        <div class="spin-drum">
+          <div style="font-weight:900; font-size:0.86rem;">🏃‍♂️ PLAYER NUMBER</div>
+          <div class="spin-val" id="spin-num-val">#1</div>
+        </div>
+        <div class="spin-drum voice">
+          <div style="font-weight:900; font-size:0.86rem;">🎤 VOICE CHALLENGE</div>
+          <div class="spin-val" id="spin-voice-val" style="font-size:1.35rem;">🦸 Normal</div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:center; gap:10px;">
+        <button class="btn btn-yellow" data-action="run-spinner" style="font-size:1.1rem; padding:10px 22px;">🎲 SPIN AGAIN!</button>
+        <button class="btn btn-green" data-action="close-modals">LET'S GO! 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-guide">
+    <div class="modal-card wide">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2 style="margin:0; font-size:1.35rem;">📖 20-KID CLASSROOM TEACHER GUIDE</h2>
+        <button class="btn" data-action="close-modals">✕</button>
+      </div>
+      <div style="margin-top:10px; font-size:0.9rem; font-weight:700; line-height:1.45; display:grid; gap:8px;">
+        <div><strong>1. Split into 4 Squads of 5:</strong> Team CAP (<code>-ap</code>), Team RED (<code>-ed</code>), Team PEG (<code>-eg</code>), Team HEN (<code>-en</code>). Number kids <strong>#1 to #5</strong> inside each squad.</div>
+        <div><strong>2. Warm-Up (24 Cards):</strong> Tap any card to speak aloud; toggle <em>Hide/Show Word</em> for quick class quizzes.</div>
+        <div><strong>3. Hide &amp; Seek Chaos:</strong> Hit <em>Close Eyes! 1→10</em>, reveal the scene, have the active squad ask <em>"Where is my ___?"</em> and chant <em>"It's in/on/under your ___!"</em> for the <strong>+2 ★ Squad Chant Bonus</strong>.</div>
+        <div><strong>4. Phonics Blitz &amp; 5-Box Crossword Relay:</strong> Chop sounds aloud together, then race the 5 exact worksheet grids where Kid #1–#5 each tap 1 letter!</div>
+        <div><strong>5. Boss Finale (20 Kids Co-op):</strong> Unite all 4 squads! Stun the Monster with phonics, rescue all 10 school items, and hit <strong>ROAR! FREEZE!</strong> to make everyone freeze on 1 LEG!</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-roar">
+    <div class="modal-card" style="background:linear-gradient(135deg,#fff1f2,#fef3c7); text-align:center;">
+      <div style="font-size:3rem; line-height:1;">🦖💥</div>
+      <h2 style="margin:6px 0; font-size:1.85rem; color:#be123c;">MONSTER ROAR! FREEZE!!</h2>
+      <div id="roar-challenge-text" style="font-size:1.35rem; font-weight:900; background:#fff; border:3px solid var(--ink); border-radius:16px; padding:12px; margin:10px 0;">
+        🦩 FREEZE ON ONE LEG!
+      </div>
+      <p style="font-weight:800; color:var(--ink-soft); margin:0 0 12px;">Anyone who wobbles must balance on 1 LEG!</p>
+      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-green" data-action="roar-safe">🧊 Everyone Froze! (Safe!)</button>
+        <button class="btn btn-red" data-action="roar-wobble">⚡ Someone Wobbled! (+1 Wobble)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-victory">
+    <div class="modal-card wide" style="text-align:center; background:linear-gradient(180deg,#fefce8,#fffdf7);">
+      <div style="font-size:2.8rem;" id="vic-emoji">🏆🎉🔥</div>
+      <h2 style="margin:4px 0; font-size:1.85rem;" id="vic-title">20 KIDS WIN!! MONSTER DEFEATED!</h2>
+      <p style="margin:0 0 8px; font-weight:800; color:var(--ink-soft);" id="vic-sub">All 10 school items rescued! SSS-Tier English Champions!</p>
+      <div style="width:130px; height:130px; margin:0 auto;" id="vic-monster-art"></div>
+      <div class="podium-grid" id="vic-podium"></div>
+      <div style="display:flex; justify-content:center; gap:10px; margin-top:10px;">
+        <button class="btn btn-yellow" data-action="boss-restart-close">🎮 PLAY BOSS AGAIN!</button>
+        <button class="btn btn-blue" data-action="vic-home">🏠 BACK TO HOME</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =======================================================================
+         1. CENTRALIZED TIMER MANAGER (PREVENTS ORPHANED CALLBACKS)
+         ======================================================================= */
+      const Timers = {
+        intervals: new Set(),
+        timeouts: new Set(),
+        setInterval(fn, ms) {
+          const id = window.setInterval(fn, ms);
+          this.intervals.add(id);
+          return id;
+        },
+        setTimeout(fn, ms) {
+          const id = window.setTimeout(() => {
+            this.timeouts.delete(id);
+            fn();
+          }, ms);
+          this.timeouts.add(id);
+          return id;
+        },
+        clearInterval(id) {
+          if (id != null) {
+            window.clearInterval(id);
+            this.intervals.delete(id);
+          }
+        },
+        clearAll() {
+          this.intervals.forEach(id => window.clearInterval(id));
+          this.timeouts.forEach(id => window.clearTimeout(id));
+          this.intervals.clear();
+          this.timeouts.clear();
+        }
+      };
+
+      /* =======================================================================
+         2. CURRICULUM DATA (KIDS DUO BEGINNER DECEMBER WEEK 2-B)
+         ======================================================================= */
+      const SQUADS = [
+        { id: 0, name: "Team CAP", family: "-ap", bg: "#ede9fe", stars: 0 },
+        { id: 1, name: "Team RED", family: "-ed", bg: "#ffe4e6", stars: 0 },
+        { id: 2, name: "Team PEG", family: "-eg", bg: "#e0f2fe", stars: 0 },
+        { id: 3, name: "Team HEN", family: "-en", bg: "#fef3c7", stars: 0 }
+      ];
+
+      const SCHOOL_ITEMS = [
+        { id: "pen", label: "pen", say: "pen" },
+        { id: "water_bottle", label: "water bottle", say: "water bottle" },
+        { id: "backpack", label: "backpack", say: "backpack" },
+        { id: "book", label: "book", say: "book" },
+        { id: "indoor_shoes", label: "indoor shoes", say: "indoor shoes" },
+        { id: "smartphone", label: "smartphone", say: "smartphone" },
+        { id: "notebook", label: "notebook", say: "notebook" },
+        { id: "sticker", label: "sticker", say: "sticker" },
+        { id: "dictionary", label: "dictionary", say: "dictionary" },
+        { id: "pencil_case", label: "pencil case", say: "pencil case" }
+      ];
+
+      const PREPOSITIONS = [
+        { id: "on", label: "on", say: "on" },
+        { id: "in", label: "in", say: "in" },
+        { id: "under", label: "under", say: "under" }
+      ];
+
+      const PHONICS_WORDS = [
+        { id: "cap", word: "cap", family: "-ap", letters: ["c", "a", "p"], sounds: ["k", "a", "p"] },
+        { id: "lap", word: "lap", family: "-ap", letters: ["l", "a", "p"], sounds: ["l", "a", "p"] },
+        { id: "map", word: "map", family: "-ap", letters: ["m", "a", "p"], sounds: ["m", "a", "p"] },
+        { id: "bed", word: "bed", family: "-ed", letters: ["b", "e", "d"], sounds: ["b", "eh", "d"] },
+        { id: "red", word: "red", family: "-ed", letters: ["r", "e", "d"], sounds: ["r", "eh", "d"] },
+        { id: "leg", word: "leg", family: "-eg", letters: ["l", "e", "g"], sounds: ["l", "eh", "g"] },
+        { id: "peg", word: "peg", family: "-eg", letters: ["p", "e", "g"], sounds: ["p", "eh", "g"] },
+        { id: "hen", word: "hen", family: "-en", letters: ["h", "e", "n"], sounds: ["h", "eh", "n"] },
+        { id: "men", word: "men", family: "-en", letters: ["m", "e", "n"], sounds: ["m", "eh", "n"] },
+        { id: "pen", word: "pen", family: "-en", letters: ["p", "e", "n"], sounds: ["p", "eh", "n"] },
+        { id: "ten", word: "ten", family: "-en", letters: ["t", "e", "n"], sounds: ["t", "eh", "n"] }
+      ];
+
+      /* Exact first 2 worksheet dialogues + randomized hilarious combos */
+      const HIDESEEK_SCENES = [
+        { item: "pen", prep: "on", container: "book", containerLabel: "book" },
+        { item: "water_bottle", prep: "under", container: "backpack", containerLabel: "backpack" },
+        { item: "sticker", prep: "on", container: "cap", containerLabel: "cap" },
+        { item: "smartphone", prep: "in", container: "box", containerLabel: "box" },
+        { item: "indoor_shoes", prep: "under", container: "chair", containerLabel: "chair" },
+        { item: "pencil_case", prep: "in", container: "backpack", containerLabel: "backpack" },
+        { item: "dictionary", prep: "under", container: "indoor_shoes", containerLabel: "indoor shoes" },
+        { item: "notebook", prep: "on", container: "desk", containerLabel: "desk" },
+        { item: "book", prep: "in", container: "box", containerLabel: "box" },
+        { item: "backpack", prep: "under", container: "desk", containerLabel: "desk" },
+        { item: "pen", prep: "in", container: "box", containerLabel: "box" },
+        { item: "water_bottle", prep: "on", container: "chair", containerLabel: "chair" }
+      ];
+
+      /* Exact 5 Intersecting 5-Box Worksheet Puzzles */
+      const CROSSWORD_PUZZLES = [
+        {
+          id: 0, title: "1: BED + HEN", downWord: "bed", acrossWord: "hen",
+          downClue: { r: 0, c: 2, img: "bed" }, acrossClue: { r: 2, c: 0, img: "hen" },
+          cells: [
+            { r: 1, c: 2, letter: "b" }, { r: 2, c: 1, letter: "h" },
+            { r: 2, c: 2, letter: "e" }, { r: 2, c: 3, letter: "n" }, { r: 3, c: 2, letter: "d" }
+          ],
+          distractors: ["a", "p", "g"]
+        },
+        {
+          id: 1, title: "2: PEN + LEG", downWord: "pen", acrossWord: "leg",
+          downClue: { r: 0, c: 2, img: "pen" }, acrossClue: { r: 2, c: 0, img: "leg" },
+          cells: [
+            { r: 1, c: 2, letter: "p" }, { r: 2, c: 1, letter: "l" },
+            { r: 2, c: 2, letter: "e" }, { r: 2, c: 3, letter: "g" }, { r: 3, c: 2, letter: "n" }
+          ],
+          distractors: ["c", "a", "t"]
+        },
+        {
+          id: 2, title: "3: LAP + CAP", downWord: "lap", acrossWord: "cap",
+          downClue: { r: 0, c: 2, img: "lap" }, acrossClue: { r: 2, c: 0, img: "cap" },
+          cells: [
+            { r: 1, c: 2, letter: "l" }, { r: 2, c: 1, letter: "c" },
+            { r: 2, c: 2, letter: "a" }, { r: 2, c: 3, letter: "p" }, { r: 3, c: 2, letter: "p" }
+          ],
+          distractors: ["e", "m", "n"]
+        },
+        {
+          id: 3, title: "4: PEG + TEN", downWord: "peg", acrossWord: "ten",
+          downClue: { r: 0, c: 2, img: "peg" }, acrossClue: { r: 2, c: 0, img: "ten" },
+          cells: [
+            { r: 1, c: 2, letter: "p" }, { r: 2, c: 1, letter: "t" },
+            { r: 2, c: 2, letter: "e" }, { r: 2, c: 3, letter: "n" }, { r: 3, c: 2, letter: "g" }
+          ],
+          distractors: ["r", "d", "a"]
+        },
+        {
+          id: 4, title: "5: MAP + MEN", downWord: "map", acrossWord: "men",
+          downClue: { r: 0, c: 1, img: "map" }, acrossClue: { r: 1, c: 0, img: "men" },
+          cells: [
+            { r: 1, c: 1, letter: "m" }, { r: 1, c: 2, letter: "e" },
+            { r: 1, c: 3, letter: "n" }, { r: 2, c: 1, letter: "a" }, { r: 3, c: 1, letter: "p" }
+          ],
+          distractors: ["b", "h", "g"]
+        }
+      ];
+
+      const VOICE_CHALLENGES = [
+        { label: "🦸 Normal", pitch: 1.05, rate: 0.95 },
+        { label: "🦖 Giant Monster", pitch: 0.65, rate: 0.84 },
+        { label: "🐭 Tiny Mouse", pitch: 1.5, rate: 1.08 },
+        { label: "🤖 Robot", pitch: 0.88, rate: 0.88 },
+        { label: "🎭 Opera Singer", pitch: 1.35, rate: 0.78 },
+        { label: "🚀 Rocket Fast", pitch: 1.18, rate: 1.28 }
+      ];
+
+      const FREEZE_CHALLENGES = [
+        "🦩 FREEZE ON ONE LEG!",
+        "🗿 FREEZE LIKE A STATUE!",
+        "🧢 HANDS ON YOUR CAP!",
+        "🤖 FREEZE LIKE A ROBOT!",
+        "🐔 FREEZE LIKE A SILLY HEN!",
+        "⭐ MAKE A BIG STAR SHAPE!"
+      ];
+
+      /* =======================================================================
+         3. SINGLE SOURCE OF TRUTH STATE
+         ======================================================================= */
+      const state = {
+        screen: "home",
+        activeSquad: 0,
+        audioEnabled: true,
+        voice: VOICE_CHALLENGES[0],
+        gpConnected: false,
+        gpFocusIdx: 0,
+
+        warmup: { filter: "all", idx: 0, hideWord: false, deck: [] },
+        hideseek: { idx: 0, answered: false, curtainInterval: null },
+        phonics: {
+          tab: "blitz", streak: 0, current: null, options: [], solved: false,
+          matchOpenFace: true, matchCards: [], selected: [], matchedCount: 0, lock: false
+        },
+        crossword: {
+          puzzleIdx: 0, filled: {}, selectedKey: null,
+          timerRunning: false, elapsedMs: 0, timerId: null, completed: false
+        },
+        boss: {
+          rescued: [], wobbles: 0, step: 1,
+          currentPhonics: null, currentItem: null, currentPrep: "on", currentContainer: "book",
+          stunned: false, finished: false
+        }
+      };
+
+      /* =======================================================================
+         4. CUSTOM INLINE SVG ILLUSTRATIONS (ALL 24 ITEMS + SCENES + MONSTER)
+         ======================================================================= */
+      function getItemSVG(id) {
+        const svgs = {
+          indoor_shoes: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><path d="M18 60 C16 48 34 40 62 34 L86 24 C95 22 102 30 96 42 C88 54 58 68 30 68 C21 68 18 65 18 60 Z" fill="#f8fafc"/><path d="M52 38 Q62 48 64 56" fill="none" stroke="#3b82f6" stroke-width="5"/><path d="M18 59 C24 52 35 52 40 64" fill="#e2e8f0"/><path d="M26 86 C24 74 44 64 74 56 L98 46 C108 44 114 54 108 66 C98 80 68 96 38 96 C29 96 26 92 26 86 Z" fill="#fff"/><path d="M62 61 Q72 72 74 82" fill="none" stroke="#ef4444" stroke-width="5"/><path d="M26 85 C33 77 45 77 50 92" fill="#e2e8f0"/></g></svg>`,
+          backpack: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><path d="M24 50 C10 60 12 88 26 94" fill="none" stroke="#f59e0b" stroke-width="8" stroke-linecap="round"/><path d="M96 50 C110 60 108 88 94 94" fill="none" stroke="#f59e0b" stroke-width="8" stroke-linecap="round"/><path d="M48 24 C48 12 72 12 72 24" fill="none" stroke="#1e293b" stroke-width="5"/><rect x="24" y="28" width="72" height="78" rx="26" fill="#0ea5e9"/><path d="M30 44 C30 22 90 22 90 44 C90 54 30 54 30 44 Z" fill="#facc15"/><rect x="38" y="64" width="44" height="30" rx="8" fill="#facc15"/><line x1="42" y1="73" x2="78" y2="73" stroke="#1e293b" stroke-width="3"/></g></svg>`,
+          book: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><polygon points="28,16 94,22 86,102 20,96" fill="#f97316"/><polygon points="20,96 86,102 84,108 18,102" fill="#fff"/><polygon points="94,22 99,26 91,106 86,102" fill="#fed7aa"/><circle cx="57" cy="60" r="24" fill="#fef08a"/><ellipse cx="48" cy="43" rx="5.5" ry="12" transform="rotate(-12 48 43)" fill="#f472b6"/><ellipse cx="66" cy="43" rx="5.5" ry="12" transform="rotate(12 66 43)" fill="#f472b6"/><circle cx="57" cy="63" r="14" fill="#f472b6"/><circle cx="52" cy="60" r="2.2" fill="#1e293b" stroke="none"/><circle cx="62" cy="60" r="2.2" fill="#1e293b" stroke="none"/><ellipse cx="57" cy="66" rx="4" ry="2.8" fill="#fff"/></g></svg>`,
+          smartphone: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><rect x="33" y="12" width="54" height="96" rx="10" fill="#334155"/><rect x="39" y="22" width="42" height="72" rx="4" fill="#60a5fa"/><rect x="44" y="28" width="10" height="10" rx="2" fill="#fde047" stroke-width="2"/><rect x="57" y="28" width="10" height="10" rx="2" fill="#f43f5e" stroke-width="2"/><rect x="70" y="28" width="6" height="10" rx="2" fill="#4ade80" stroke-width="2"/><rect x="44" y="43" width="10" height="10" rx="2" fill="#c084fc" stroke-width="2"/><rect x="57" y="43" width="10" height="10" rx="2" fill="#fb923c" stroke-width="2"/><rect x="44" y="58" width="32" height="8" rx="3" fill="#fff" stroke-width="2"/><circle cx="60" cy="101" r="3.2" fill="#94a3b8" stroke="none"/></g></svg>`,
+          pen: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round" transform="rotate(36 60 60)"><rect x="51" y="14" width="18" height="22" rx="4" fill="#ef4444"/><path d="M69 20 L76 22 L76 48 L69 48" fill="none" stroke="#1e293b" stroke-width="3.5"/><rect x="51" y="34" width="18" height="54" fill="#ef4444"/><rect x="51" y="34" width="18" height="7" fill="#cbd5e1"/><polygon points="51,88 69,88 60,110" fill="#e2e8f0"/><polygon points="57,102 63,102 60,110" fill="#1e293b"/></g></svg>`,
+          water_bottle: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><path d="M40 42 C24 62 28 96 60 100 C92 104 106 88 80 42" fill="none" stroke="#1e293b" stroke-width="4.5"/><rect x="40" y="34" width="34" height="70" rx="10" fill="#7dd3fc"/><path d="M41 34 C41 16 73 16 73 34 Z" fill="#38bdf8"/><rect x="38" y="34" width="38" height="9" rx="4" fill="#0284c7"/><rect x="47" y="48" width="6" height="42" rx="3" fill="rgba(255,255,255,0.55)" stroke="none"/></g></svg>`,
+          notebook: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><rect x="26" y="14" width="68" height="92" rx="7" fill="#86efac"/><rect x="26" y="14" width="14" height="92" rx="4" fill="#334155"/><rect x="48" y="28" width="38" height="12" rx="3" fill="#fff" stroke-width="2.5"/><line x1="48" y1="54" x2="84" y2="54" stroke="#15803d" stroke-width="3"/><line x1="48" y1="68" x2="84" y2="68" stroke="#15803d" stroke-width="3"/><line x1="48" y1="82" x2="74" y2="82" stroke="#15803d" stroke-width="3"/></g></svg>`,
+          sticker: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><polygon points="60,12 73,42 106,46 82,68 88,101 60,85 32,101 38,68 14,46 47,42" fill="#fde047"/><path d="M72 80 Q82 70 90 78 L86 98 Z" fill="#e2e8f0"/><line x1="94" y1="82" x2="105" y2="78" stroke="#f97316" stroke-width="4" stroke-linecap="round"/><line x1="96" y1="92" x2="108" y2="95" stroke="#f97316" stroke-width="4" stroke-linecap="round"/></g></svg>`,
+          dictionary: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><polygon points="24,18 94,18 88,92 18,92" fill="#ef4444"/><path d="M18 92 L88 92 L84 106 L22 106 Z" fill="#fff"/><text x="56" y="42" text-anchor="middle" font-size="11" font-weight="900" fill="#fde047" stroke="none">DICTIONARY</text><text x="54" y="70" text-anchor="middle" font-size="25" font-weight="900" fill="#fff" stroke="none">ABC</text></g></svg>`,
+          pencil_case: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><rect x="14" y="42" width="92" height="48" rx="18" fill="#a855f7"/><line x1="22" y1="54" x2="98" y2="54" stroke="#fde047" stroke-width="5" stroke-dasharray="6 4"/><circle cx="96" cy="54" r="6" fill="#fde047"/><polygon points="28,42 36,24 44,42" fill="#facc15"/></g></svg>`,
+          cap: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><path d="M30 74 C30 34 94 34 94 74 Z" fill="#fef3c7"/><circle cx="62" cy="35" r="5" fill="#22c55e"/><path d="M12 78 C22 65 56 66 64 78 C52 88 20 88 12 78 Z" fill="#22c55e"/></g></svg>`,
+          lap: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><rect x="52" y="58" width="38" height="44" rx="4" fill="#e2e8f0"/><path d="M84 36 L44 36 C36 36 34 44 34 52 L34 92 L54 92 L54 58 L84 58 Z" fill="#2563eb"/><path d="M22 92 L54 92 L54 102 L22 102 C18 102 18 92 22 92 Z" fill="#fff"/><path d="M60 10 L60 28 M51 21 L60 30 L69 21" fill="none" stroke="#ef4444" stroke-width="5.5" stroke-linecap="round"/></g></svg>`,
+          map: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><path d="M18 32 L46 22 L74 32 L102 22 L102 88 L74 98 L46 88 L18 98 Z" fill="#fde68a"/><path d="M30 72 Q52 46 66 64 T88 46" fill="none" stroke="#ef4444" stroke-width="4" stroke-dasharray="6 5"/><path d="M82 40 L94 52 M94 40 L82 52" stroke="#ef4444" stroke-width="4.5" stroke-linecap="round"/></g></svg>`,
+          bed: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><rect x="74" y="28" width="28" height="44" rx="6" fill="#92400e"/><rect x="18" y="54" width="20" height="44" rx="4" fill="#92400e"/><polygon points="22,60 76,42 102,54 48,78" fill="#22c55e"/><ellipse cx="78" cy="48" rx="14" ry="8" fill="#fff"/><polygon points="22,60 48,78 48,92 22,76" fill="#b45309"/><polygon points="48,78 102,54 102,70 48,92" fill="#78350f"/></g></svg>`,
+          red: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><ellipse cx="44" cy="88" rx="28" ry="14" fill="#dc2626"/><g transform="rotate(24 72 48)"><rect x="58" y="16" width="28" height="54" rx="4" fill="#f1f5f9"/><rect x="58" y="34" width="28" height="22" fill="#dc2626"/><rect x="64" y="70" width="16" height="9" fill="#cbd5e1"/></g></g></svg>`,
+          leg: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><path d="M68 18 L92 28 L66 86 C64 96 56 102 44 100 L22 92 C16 90 16 82 24 82 L44 82 L68 18 Z" fill="#fed7aa"/></g></svg>`,
+          peg: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round"><rect x="14" y="20" width="54" height="54" rx="6" fill="#fdba74"/><circle cx="27" cy="33" r="4" fill="#78350f"/><circle cx="41" cy="33" r="4" fill="#78350f"/><circle cx="55" cy="33" r="4" fill="#78350f"/><circle cx="27" cy="47" r="4" fill="#78350f"/><circle cx="41" cy="47" r="4" fill="#78350f"/><circle cx="55" cy="47" r="4" fill="#78350f"/><circle cx="27" cy="61" r="4" fill="#78350f"/><circle cx="41" cy="61" r="4" fill="#78350f"/><circle cx="55" cy="61" r="4" fill="#78350f"/><g transform="rotate(28 74 72)"><rect x="68" y="46" width="12" height="44" rx="5" fill="#ef4444"/><ellipse cx="74" cy="46" rx="10" ry="6" fill="#f87171"/></g><path d="M104 94 L88 78 M86 90 L86 76 L100 76" fill="none" stroke="#0ea5e9" stroke-width="6" stroke-linecap="round"/></g></svg>`,
+          hen: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"><path d="M52 86 L52 104 M68 86 L68 104" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/><path d="M24 52 C18 32 36 30 44 48 C56 44 72 44 80 34 C88 26 98 34 94 48 C96 72 78 90 54 90 C32 90 22 72 24 52 Z" fill="#d97706"/><path d="M78 30 C78 20 88 20 88 28 C93 22 98 28 94 34 Z" fill="#ef4444"/><polygon points="94,40 106,44 94,49" fill="#facc15"/><circle cx="86" cy="41" r="2.8" fill="#1e293b" stroke="none"/></g></svg>`,
+          men: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3" stroke-linejoin="round"><path d="M10 92 C10 74 38 74 38 92 Z" fill="#3b82f6"/><circle cx="24" cy="56" r="14" fill="#fed7aa"/><path d="M82 92 C82 74 110 74 110 92 Z" fill="#22c55e"/><circle cx="96" cy="56" r="14" fill="#fed7aa"/><path d="M40 98 C40 74 80 74 80 98 Z" fill="#1e3a8a"/><circle cx="60" cy="52" r="17" fill="#fed7aa"/><circle cx="54" cy="52" r="2.2" fill="#1e293b" stroke="none"/><circle cx="66" cy="52" r="2.2" fill="#1e293b" stroke="none"/></g></svg>`,
+          ten: `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="4" stroke-linejoin="round"><text x="60" y="88" text-anchor="middle" font-size="80" font-weight="900" fill="#f59e0b" font-family="Arial Rounded MT Bold, sans-serif">10</text></g></svg>`
+        };
+        return svgs[id] || svgs.sticker;
+      }
+
+      function getPrepSVG(prep) {
+        if (prep === "on") {
+          return `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round"><rect x="26" y="64" width="7" height="40" fill="#cbd5e1"/><rect x="87" y="64" width="7" height="40" fill="#cbd5e1"/><ellipse cx="60" cy="62" rx="44" ry="12" fill="#e2b98c"/><circle cx="54" cy="38" r="20" fill="#38bdf8"/><ellipse cx="54" cy="38" rx="9" ry="20" fill="#fde047"/><path d="M104 38 L84 38 M92 30 L82 38 L92 46" fill="none" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/></g></svg>`;
+        }
+        if (prep === "in") {
+          return `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round"><polygon points="24,62 96,62 90,104 30,104" fill="#d9a066"/><circle cx="60" cy="60" r="22" fill="#38bdf8"/><ellipse cx="60" cy="60" rx="10" ry="22" fill="#fde047"/><polygon points="24,62 96,62 90,104 30,104" fill="#e6b88a"/><polygon points="24,62 12,48 38,52 46,62" fill="#c68c53"/><polygon points="96,62 108,48 82,52 74,62" fill="#c68c53"/><path d="M60 12 L60 32 M51 24 L60 34 L69 24" fill="none" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/></g></svg>`;
+        }
+        return `<svg viewBox="0 0 120 120" width="100%" height="100%"><g stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round"><rect x="24" y="42" width="7" height="54" fill="#cbd5e1"/><rect x="89" y="42" width="7" height="54" fill="#cbd5e1"/><circle cx="56" cy="78" r="20" fill="#38bdf8"/><ellipse cx="56" cy="78" rx="9" ry="20" fill="#fde047"/><ellipse cx="60" cy="40" rx="46" ry="12" fill="#e2b98c"/><path d="M108 78 L86 78 M94 70 L84 78 L94 86" fill="none" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/></g></svg>`;
+      }
+
+      function buildPrepositionSceneSVG(itemId, prep, containerId) {
+        const innerItem = getItemSVG(itemId).replace(/<svg[^>]*>|<\/svg>/g, "");
+        let bg = "", fg = "", tr = "", arrow = "";
+
+        if (containerId === "table" || containerId === "desk") {
+          const col = containerId === "desk" ? "#fbbf24" : "#e2b98c";
+          bg = `<ellipse cx="180" cy="212" rx="120" ry="14" fill="rgba(30,41,59,0.12)"/><g stroke="#1e293b" stroke-width="4"><rect x="76" y="128" width="14" height="82" fill="#94a3b8"/><rect x="270" y="128" width="14" height="82" fill="#94a3b8"/></g>`;
+          const top = `<rect x="54" y="110" width="252" height="24" rx="10" fill="${col}" stroke="#1e293b" stroke-width="4"/>`;
+          if (prep === "on") {
+            bg += top; tr = "translate(132, 24) scale(0.82)";
+            arrow = `<path d="M274 68 L238 68 M250 56 L236 68 L250 80" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+          } else {
+            fg = top; tr = "translate(132, 134) scale(0.76)";
+            arrow = `<path d="M274 178 L238 178 M250 166 L236 178 L250 190" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+          }
+        } else if (containerId === "chair") {
+          bg = `<g stroke="#1e293b" stroke-width="4"><rect x="112" y="42" width="16" height="172" rx="6" fill="#b45309"/><rect x="112" y="48" width="136" height="30" rx="8" fill="#d97706"/><rect x="232" y="124" width="16" height="90" rx="6" fill="#b45309"/></g>`;
+          const seat = `<rect x="104" y="114" width="152" height="20" rx="8" fill="#f59e0b" stroke="#1e293b" stroke-width="4"/>`;
+          if (prep === "on") {
+            bg += seat; tr = "translate(142, 42) scale(0.72)";
+            arrow = `<path d="M286 80 L248 80 M260 68 L246 80 L260 92" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+          } else {
+            fg = seat; tr = "translate(136, 136) scale(0.74)";
+            arrow = `<path d="M286 178 L248 178 M260 166 L246 178 L260 190" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+          }
+        } else if (containerId === "book") {
+          bg = `<g stroke="#1e293b" stroke-width="4" stroke-linejoin="round"><polygon points="78,136 254,122 290,174 114,192" fill="#f97316"/><polygon points="114,192 290,174 286,192 110,208" fill="#fff"/><circle cx="182" cy="156" r="24" fill="#fef08a"/><circle cx="182" cy="158" r="13" fill="#f472b6"/></g>`;
+          tr = "translate(130, 58) scale(0.86)";
+          arrow = `<path d="M286 96 L248 96 M260 84 L246 96 L260 108" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+        } else if (containerId === "box") {
+          bg = `<g stroke="#1e293b" stroke-width="4" stroke-linejoin="round"><polygon points="104,116 256,116 244,206 116,206" fill="#b45309"/><polygon points="104,116 74,84 134,94 148,116" fill="#d9a066"/><polygon points="256,116 286,84 226,94 212,116" fill="#d9a066"/></g>`;
+          tr = "translate(132, 58) scale(0.82)";
+          fg = `<polygon points="104,116 256,116 244,206 116,206" fill="#e6b88a" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/><text x="180" y="172" text-anchor="middle" font-size="24" font-weight="900" fill="#92400e">BOX</text>`;
+          arrow = `<path d="M180 14 L180 50 M167 38 L180 52 L193 38" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+        } else if (containerId === "cap" || containerId === "indoor_shoes") {
+          const cInner = getItemSVG(containerId).replace(/<svg[^>]*>|<\/svg>/g, "");
+          if (prep === "on") {
+            bg = `<g transform="translate(108, 92) scale(1.18)">${cInner}</g>`;
+            tr = "translate(138, 22) scale(0.76)";
+            arrow = `<path d="M276 64 L238 64 M250 52 L236 64 L250 76" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+          } else {
+            tr = "translate(132, 134) scale(0.76)";
+            fg = `<g transform="translate(108, 30) scale(1.18)">${cInner}</g>`;
+            arrow = `<path d="M276 176 L238 176 M250 164 L236 176 L250 188" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+          }
+        } else {
+          /* backpack container */
+          const bpInner = getItemSVG("backpack").replace(/<svg[^>]*>|<\/svg>/g, "");
+          if (prep === "under") {
+            tr = "translate(110, 144) scale(0.82) rotate(68 60 60)";
+            fg = `<g transform="translate(106, 24) scale(1.24)">${bpInner}</g>`;
+            arrow = `<path d="M90 190 L126 190 M114 178 L128 190 L114 202" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+          } else {
+            bg = `<rect x="116" y="72" width="128" height="134" rx="34" fill="#0284c7" stroke="#1e293b" stroke-width="4"/><ellipse cx="180" cy="86" rx="54" ry="18" fill="#1e293b"/>`;
+            tr = "translate(136, 26) scale(0.76)";
+            fg = `<path d="M116 96 L244 96 L244 176 C244 196 226 206 206 206 L154 206 C134 206 116 196 116 176 Z" fill="#0ea5e9" stroke="#1e293b" stroke-width="4"/><rect x="142" y="132" width="76" height="50" rx="12" fill="#facc15" stroke="#1e293b" stroke-width="4"/>`;
+            arrow = `<path d="M276 58 L236 74 M246 58 L234 75 L254 78" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>`;
+          }
+        }
+
+        return `<svg viewBox="0 0 360 230" width="100%" height="100%">${bg}<g transform="${tr}">${innerItem}</g>${fg}${arrow}</svg>`;
+      }
+
+      function getMonsterSVG(mood) {
+        let eyes = `<circle cx="80" cy="88" r="14" fill="#fff" stroke="#1e293b" stroke-width="4"/><circle cx="120" cy="88" r="14" fill="#fff" stroke="#1e293b" stroke-width="4"/><circle cx="83" cy="88" r="6" fill="#1e293b"/><circle cx="123" cy="88" r="6" fill="#1e293b"/><path d="M64 70 L92 78 M136 70 L108 78" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>`;
+        let mouth = `<path d="M74 126 Q100 146 126 126" fill="#1e293b" stroke="#1e293b" stroke-width="4"/><polygon points="84,128 92,128 88,138" fill="#fff"/><polygon points="108,128 116,128 112,138" fill="#fff"/>`;
+        let extras = "";
+        if (mood === "stunned") {
+          eyes = `<circle cx="80" cy="88" r="14" fill="#fef08a" stroke="#1e293b" stroke-width="4"/><circle cx="120" cy="88" r="14" fill="#fef08a" stroke="#1e293b" stroke-width="4"/><path d="M74 82 L86 94 M86 82 L74 94 M114 82 L126 94 M126 82 L114 94" stroke="#e11d48" stroke-width="4" stroke-linecap="round"/>`;
+          mouth = `<ellipse cx="100" cy="132" rx="14" ry="10" fill="#1e293b"/>`;
+          extras = `<text x="54" y="34" font-size="24">⭐</text><text x="100" y="24" font-size="22">💫</text><text x="136" y="38" font-size="24">⭐</text>`;
+        } else if (mood === "defeated") {
+          eyes = `<path d="M68 88 Q80 98 92 88 M108 88 Q120 98 132 88" fill="none" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>`;
+          mouth = `<path d="M84 134 Q100 122 116 134" fill="none" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/>`;
+          extras = `<g transform="translate(136,40)"><line x1="6" y1="6" x2="6" y2="70" stroke="#1e293b" stroke-width="5" stroke-linecap="round"/><polygon points="6,8 48,16 44,40 6,36" fill="#fff" stroke="#1e293b" stroke-width="3.5"/></g>`;
+        }
+        return `<svg viewBox="0 0 200 200" width="100%" height="100%"><g stroke="#1e293b" stroke-width="4.5" stroke-linejoin="round"><polygon points="58,56 44,24 76,44" fill="#fde047"/><polygon points="142,56 156,24 124,44" fill="#fde047"/><path d="M44 114 C20 106 16 84 30 78" fill="none" stroke="#a855f7" stroke-width="16" stroke-linecap="round"/><path d="M156 114 C180 106 184 84 170 78" fill="none" stroke="#a855f7" stroke-width="16" stroke-linecap="round"/><ellipse cx="74" cy="176" rx="18" ry="11" fill="#7e22ce"/><ellipse cx="126" cy="176" rx="18" ry="11" fill="#7e22ce"/><path d="M44 114 C40 64 66 42 100 42 C134 42 160 64 156 114 C154 158 134 172 100 172 C66 172 46 158 44 114 Z" fill="#a855f7"/><ellipse cx="100" cy="144" rx="34" ry="20" fill="#d8b4fe" stroke="none"/></g>${eyes}${mouth}${extras}</svg>`;
+      }
+
+      /* =======================================================================
+         5. DEFENSIVE WEB AUDIO SFX, SPEECH SYNTHESIS, CONFETTI & GAMEPAD
+         ======================================================================= */
+      const SFX = (() => {
+        let ctx = null;
+        function getCtx() {
+          try {
+            if (!ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) ctx = new AC();
+            }
+            if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+            return ctx;
+          } catch (_) {
+            return null;
+          }
+        }
+
+        function tone(freq, dur, type = "triangle", vol = 0.16, delay = 0) {
+          if (!state.audioEnabled) return;
+          try {
+            const c = getCtx();
+            if (!c) return;
+            const now = c.currentTime + delay;
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+          } catch (_) {}
+        }
+
+        return {
+          pop() { tone(540, 0.08, "sine", 0.14); tone(760, 0.07, "sine", 0.11, 0.04); },
+          tick() { tone(680, 0.04, "triangle", 0.11); },
+          chop(i) { const n = [440, 554.37, 659.25, 880]; tone(n[i % n.length], 0.15, "triangle", 0.2); },
+          correct() {
+            tone(523.25, 0.11, "triangle", 0.17, 0);
+            tone(659.25, 0.11, "triangle", 0.17, 0.08);
+            tone(783.99, 0.13, "triangle", 0.19, 0.16);
+            tone(1046.5, 0.25, "triangle", 0.2, 0.24);
+            rumbleGamepad(140, 0.25, 0.55);
+          },
+          wrong() {
+            tone(220, 0.15, "sawtooth", 0.11, 0);
+            tone(165, 0.2, "sawtooth", 0.11, 0.11);
+            rumbleGamepad(120, 0.45, 0.2);
+          },
+          roar() {
+            if (!state.audioEnabled) return;
+            try {
+              const c = getCtx();
+              if (!c) return;
+              const now = c.currentTime;
+              const osc = c.createOscillator();
+              const gain = c.createGain();
+              osc.type = "sawtooth";
+              osc.frequency.setValueAtTime(145, now);
+              osc.frequency.exponentialRampToValueAtTime(48, now + 0.7);
+              gain.gain.setValueAtTime(0.01, now);
+              gain.gain.exponentialRampToValueAtTime(0.25, now + 0.08);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+              osc.connect(gain);
+              gain.connect(c.destination);
+              osc.start(now);
+              osc.stop(now + 0.75);
+              rumbleGamepad(400, 0.8, 0.6);
+            } catch (_) {}
+          },
+          fanfare() {
+            const seq = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+            const times = [0, 0.1, 0.2, 0.32, 0.46, 0.58];
+            seq.forEach((f, i) => tone(f, i === 5 ? 0.48 : 0.14, "triangle", 0.2, times[i]));
+            rumbleGamepad(320, 0.4, 0.75);
+          }
+        };
+      })();
+
+      function speak(text, opts) {
+        if (!state.audioEnabled || !("speechSynthesis" in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(String(text));
+          u.lang = "en-US";
+          u.rate = (opts && opts.rate) ? opts.rate : 0.94;
+          u.pitch = (opts && opts.pitch) ? opts.pitch : 1.06;
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+
+      const Confetti = (() => {
+        const canvas = document.getElementById("fx-canvas");
+        const ctx = canvas ? canvas.getContext("2d") : null;
+        let parts = [];
+        let running = false;
+
+        function resize() {
+          if (!canvas) return;
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", resize);
+        resize();
+
+        function burst(count = 46) {
+          if (!canvas || !ctx) return;
+          const colors = ["#f43f5e", "#facc15", "#38bdf8", "#4ade80", "#a855f7", "#fb923c"];
+          const cx = canvas.width / 2, cy = canvas.height / 2;
+          for (let i = 0; i < count; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const s = 4 + Math.random() * 9;
+            parts.push({
+              x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 4,
+              size: 6 + Math.random() * 7, color: colors[i % colors.length],
+              rot: Math.random() * 360, vr: (Math.random() - 0.5) * 14, life: 1
+            });
+          }
+          if (!running) { running = true; tick(); }
+        }
+
+        function tick() {
+          if (!ctx || !canvas) { running = false; return; }
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          parts = parts.filter(p => p.life > 0.02);
+          for (const p of parts) {
+            p.x += p.vx; p.y += p.vy; p.vy += 0.24; p.vx *= 0.99; p.rot += p.vr; p.life -= 0.016;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+            ctx.restore();
+          }
+          if (parts.length > 0) requestAnimationFrame(tick);
+          else running = false;
+        }
+        return { burst };
+      })();
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add("show");
+        Timers.setTimeout(() => el.classList.remove("show"), 1900);
+      }
+
+      /* =======================================================================
+         6. SQUAD SCOREBOARD & NAVIGATION
+         ======================================================================= */
+      function renderSquadBar() {
+        const bar = document.getElementById("squad-bar");
+        if (!bar) return;
+        bar.innerHTML = SQUADS.map((sq, i) => `
+          <div class="squad-card ${state.activeSquad === i ? "active" : ""}" data-action="select-squad" data-squad="${i}">
+            <div class="squad-info">
+              <span class="squad-name">${sq.name}</span>
+              <span class="squad-fam">${sq.family}</span>
+            </div>
+            <div class="squad-score-box">
+              <span class="squad-stars">⭐${sq.stars}</span>
+              <div class="squad-adj-col">
+                <button class="mini-adj" data-action="adj-star" data-squad="${i}" data-delta="1">+</button>
+                <button class="mini-adj" data-action="adj-star" data-squad="${i}" data-delta="-1">−</button>
+              </div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function addStars(idx, delta) {
+        if (!SQUADS[idx]) return;
+        SQUADS[idx].stars = Math.max(0, SQUADS[idx].stars + delta);
+        if (delta > 0) SFX.pop();
+        renderSquadBar();
+      }
+
+      function nextSquadTurn() {
+        state.activeSquad = (state.activeSquad + 1) % 4;
+        renderSquadBar();
+      }
+
+      function closeModals() {
+        document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+      }
+
+      function openModal(id) {
+        const m = document.getElementById(id);
+        if (m) m.classList.add("open");
+      }
+
+      function switchScreen(target) {
+        SFX.pop();
+        Timers.clearAll();
+        state.crossword.timerRunning = false;
+        state.screen = target;
+        state.gpFocusIdx = 0;
+
+        document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+        const nextEl = document.getElementById("screen-" + target);
+        if (nextEl) nextEl.classList.add("active");
+
+        document.querySelectorAll("#hud-nav .nav-pill").forEach(p => {
+          p.classList.toggle("active", p.dataset.target === target);
+        });
+
+        if (target === "warmup") initWarmup();
+        if (target === "hideseek") initHideSeek();
+        if (target === "phonics") initPhonics();
+        if (target === "crossword") initCrossword();
+        if (target === "boss") initBoss(false);
+      }
+
+      /* =======================================================================
+         7. MODE 1: WARM-UP FLASHCARDS (24 CARDS)
+         ======================================================================= */
+      function buildWarmupDeck(filter) {
+        const school = SCHOOL_ITEMS.map(it => ({ art: getItemSVG(it.id), label: it.label, say: it.say, html: it.label }));
+        const prep = PREPOSITIONS.map(p => ({ art: getPrepSVG(p.id), label: p.label.toUpperCase(), say: p.label, html: p.label.toUpperCase() }));
+        const phonics = PHONICS_WORDS.map(w => ({
+          art: getItemSVG(w.id), label: w.word, say: w.word,
+          html: `${w.word[0]}<span class="rhyme-part">${w.word.slice(1)}</span>`
+        }));
+        if (filter === "school") return school;
+        if (filter === "prep") return prep;
+        if (filter === "phonics") return phonics;
+        return [...school, ...prep, ...phonics];
+      }
+
+      function initWarmup() {
+        state.warmup.deck = buildWarmupDeck(state.warmup.filter);
+        state.warmup.idx = 0;
+        renderWarmup();
+      }
+
+      function renderWarmup() {
+        const deck = state.warmup.deck;
+        if (!deck.length) return;
+        state.warmup.idx = ((state.warmup.idx % deck.length) + deck.length) % deck.length;
+        const cur = deck[state.warmup.idx];
+
+        document.querySelectorAll("#wu-tabs .tab-pill").forEach(b => {
+          b.classList.toggle("active", b.dataset.filter === state.warmup.filter);
+        });
+        const counter = document.getElementById("wu-counter");
+        const art = document.getElementById("wu-big-art");
+        const word = document.getElementById("wu-big-word");
+        const grid = document.getElementById("wu-jump-grid");
+
+        if (counter) counter.textContent = `Card ${state.warmup.idx + 1} / ${deck.length}`;
+        if (art) art.innerHTML = cur.art;
+        if (word) word.innerHTML = state.warmup.hideWord ? "❓ ❓ ❓" : cur.html;
+        if (grid) {
+          grid.innerHTML = deck.map((c, i) => `
+            <button class="wu-tile ${i === state.warmup.idx ? "active" : ""}" data-action="wu-jump" data-idx="${i}">
+              <div style="width:42px;height:42px;">${c.art}</div>
+              <span style="font-size:0.7rem; font-weight:900; text-align:center; line-height:1.1;">${c.label}</span>
+            </button>
+          `).join("");
+        }
+      }
+
+      /* =======================================================================
+         8. MODE 2: HIDE & SEEK CHAOS
+         ======================================================================= */
+      function initHideSeek() {
+        const mIn = document.getElementById("mini-prep-in");
+        const mOn = document.getElementById("mini-prep-on");
+        const mUn = document.getElementById("mini-prep-under");
+        if (mIn) mIn.innerHTML = getPrepSVG("in");
+        if (mOn) mOn.innerHTML = getPrepSVG("on");
+        if (mUn) mUn.innerHTML = getPrepSVG("under");
+        loadHideSeekRound(state.hideseek.idx);
+      }
+
+      function loadHideSeekRound(idx) {
+        state.hideseek.idx = ((idx % HIDESEEK_SCENES.length) + HIDESEEK_SCENES.length) % HIDESEEK_SCENES.length;
+        state.hideseek.answered = false;
+        const sc = HIDESEEK_SCENES[state.hideseek.idx];
+        const item = SCHOOL_ITEMS.find(x => x.id === sc.item) || SCHOOL_ITEMS[0];
+
+        const prog = document.getElementById("hs-progress");
+        const svg = document.getElementById("hs-scene-svg");
+        const q = document.getElementById("hs-question");
+        const banner = document.getElementById("hs-answer-banner");
+        const curtain = document.getElementById("hs-curtain");
+
+        if (prog) prog.textContent = `Round ${state.hideseek.idx + 1} / ${HIDESEEK_SCENES.length}`;
+        if (svg) svg.innerHTML = buildPrepositionSceneSVG(sc.item, sc.prep, sc.container);
+        if (q) q.innerHTML = `Where is my <span class="hl-word">${item.label}</span>?`;
+        if (banner) banner.classList.remove("show");
+        if (curtain) curtain.classList.add("open");
+
+        document.querySelectorAll("#hs-choices .choice-btn").forEach(b => {
+          b.classList.remove("correct", "wrong");
+        });
+      }
+
+      function startHideSeekCurtain() {
+        Timers.clearInterval(state.hideseek.curtainInterval);
+        const curtain = document.getElementById("hs-curtain");
+        const numEl = document.getElementById("hs-curtain-num");
+        if (!curtain || !numEl) return;
+
+        curtain.classList.remove("open");
+        let n = 1;
+        numEl.textContent = String(n);
+        speak("One!");
+        SFX.tick();
+
+        state.hideseek.curtainInterval = Timers.setInterval(() => {
+          n++;
+          if (n <= 10) {
+            numEl.textContent = String(n);
+            SFX.tick();
+            speak(String(n));
+          } else {
+            Timers.clearInterval(state.hideseek.curtainInterval);
+            curtain.classList.add("open");
+            loadHideSeekRound(state.hideseek.idx + 1);
+            const sc = HIDESEEK_SCENES[state.hideseek.idx];
+            const item = SCHOOL_ITEMS.find(x => x.id === sc.item);
+            if (item) speak(`Where is my ${item.say}?`, state.voice);
+          }
+        }, 780);
+      }
+
+      function handleHideSeekPick(prep, btnEl) {
+        if (state.hideseek.answered) return;
+        const sc = HIDESEEK_SCENES[state.hideseek.idx];
+        if (prep === sc.prep) {
+          state.hideseek.answered = true;
+          if (btnEl) btnEl.classList.add("correct");
+          SFX.correct();
+          Confetti.burst(38);
+          addStars(state.activeSquad, 1);
+
+          const ansText = `It's ${sc.prep.toUpperCase()} your ${sc.containerLabel}!`;
+          const ansEl = document.getElementById("hs-answer-text");
+          const banner = document.getElementById("hs-answer-banner");
+          if (ansEl) ansEl.textContent = ansText;
+          if (banner) banner.classList.add("show");
+          speak(`It's ${sc.prep} your ${sc.containerLabel}!`, state.voice);
+        } else {
+          if (btnEl) {
+            btnEl.classList.add("wrong");
+            Timers.setTimeout(() => btnEl.classList.remove("wrong"), 400);
+          }
+          SFX.wrong();
+          showToast("Oops! Look closely at the arrow!");
+        }
+      }
+
+      /* =======================================================================
+         9. MODE 3: PHONICS BLITZ & 12-TILE MATCH BOARD
+         ======================================================================= */
+      function initPhonics() {
+        setPhonicsTab(state.phonics.tab);
+        if (!state.phonics.current) loadNextBlitz();
+        if (!state.phonics.matchCards.length) buildMatchBoard();
+      }
+
+      function setPhonicsTab(tab) {
+        state.phonics.tab = tab;
+        const tb = document.getElementById("tab-blitz");
+        const tm = document.getElementById("tab-match");
+        const vb = document.getElementById("ph-blitz-view");
+        const vm = document.getElementById("ph-match-view");
+        if (tb) tb.classList.toggle("active", tab === "blitz");
+        if (tm) tm.classList.toggle("active", tab === "match");
+        if (vb) vb.style.display = tab === "blitz" ? "grid" : "none";
+        if (vm) vm.style.display = tab === "match" ? "grid" : "none";
+      }
+
+      function loadNextBlitz() {
+        state.phonics.solved = false;
+        const target = PHONICS_WORDS[Math.floor(Math.random() * PHONICS_WORDS.length)];
+        state.phonics.current = target;
+
+        const others = PHONICS_WORDS.filter(w => w.id !== target.id)
+          .sort(() => Math.random() - 0.5).slice(0, 3);
+        state.phonics.options = [target, ...others].sort(() => Math.random() - 0.5);
+
+        const fam = document.getElementById("blitz-family");
+        const art = document.getElementById("blitz-art");
+        const chop = document.getElementById("blitz-chopper");
+        const opts = document.getElementById("blitz-options");
+        const nextW = document.getElementById("blitz-next-wrap");
+
+        if (fam) fam.textContent = `Family: ${target.family}`;
+        if (art) art.innerHTML = getItemSVG(target.id);
+        if (nextW) nextW.style.display = "none";
+
+        if (chop) {
+          chop.innerHTML = target.letters.map((lt, i) => `
+            <button class="chop-tile" data-action="chop-letter" data-idx="${i}">?</button>
+          `).join("");
+        }
+
+        if (opts) {
+          opts.innerHTML = state.phonics.options.map((w, i) => `
+            <button class="choice-btn word-btn" data-action="blitz-pick" data-word="${w.id}">
+              <span>${i + 1}. ${w.word[0]}<span class="rhyme-part">${w.word.slice(1)}</span></span>
+            </button>
+          `).join("");
+        }
+      }
+
+      function runSoundChop() {
+        const cur = state.phonics.current;
+        if (!cur) return;
+        const tiles = document.querySelectorAll("#blitz-chopper .chop-tile");
+        cur.letters.forEach((lt, i) => {
+          Timers.setTimeout(() => {
+            if (tiles[i]) {
+              tiles[i].textContent = lt;
+              tiles[i].classList.add("lit");
+            }
+            SFX.chop(i);
+            speak(cur.sounds[i], { rate: 0.8 });
+          }, i * 420);
+        });
+        Timers.setTimeout(() => {
+          tiles.forEach(t => { t.classList.remove("lit"); t.classList.add("done"); });
+          SFX.chop(3);
+          speak(cur.word, { rate: 0.9 });
+        }, 1350);
+      }
+
+      function handleBlitzPick(wordId, btnEl) {
+        if (state.phonics.solved || !state.phonics.current) return;
+        if (wordId === state.phonics.current.id) {
+          state.phonics.solved = true;
+          state.phonics.streak++;
+          if (btnEl) btnEl.classList.add("correct");
+          SFX.correct();
+          Confetti.burst(36);
+          addStars(state.activeSquad, 1);
+
+          const st = document.getElementById("ph-streak");
+          if (st) st.textContent = `🔥 Streak: ${state.phonics.streak}`;
+          const nextW = document.getElementById("blitz-next-wrap");
+          if (nextW) nextW.style.display = "block";
+          runSoundChop();
+        } else {
+          state.phonics.streak = 0;
+          const st = document.getElementById("ph-streak");
+          if (st) st.textContent = `🔥 Streak: 0`;
+          if (btnEl) {
+            btnEl.classList.add("wrong");
+            Timers.setTimeout(() => btnEl.classList.remove("wrong"), 380);
+          }
+          SFX.wrong();
+        }
+      }
+
+      function buildMatchBoard() {
+        const pool = [...PHONICS_WORDS].sort(() => Math.random() - 0.5).slice(0, 6);
+        const cards = [];
+        pool.forEach(w => {
+          cards.push({ uid: w.id + "_img", wordId: w.id, type: "img", word: w.word, matched: false });
+          cards.push({ uid: w.id + "_txt", wordId: w.id, type: "txt", word: w.word, matched: false });
+        });
+        state.phonics.matchCards = cards.sort(() => Math.random() - 0.5);
+        state.phonics.selected = [];
+        state.phonics.matchedCount = 0;
+        state.phonics.lock = false;
+        renderMatchBoard();
+      }
+
+      function renderMatchBoard() {
+        const board = document.getElementById("match-board");
+        const prog = document.getElementById("match-progress");
+        const modeBtn = document.getElementById("match-mode-btn");
+        if (prog) prog.textContent = `Pairs: ${state.phonics.matchedCount} / 6`;
+        if (modeBtn) modeBtn.textContent = state.phonics.matchOpenFace ? "👁️ Open-Face Speed" : "🃏 Memory Flip";
+        if (!board) return;
+
+        board.innerHTML = state.phonics.matchCards.map((c, i) => {
+          const isSel = state.phonics.selected.includes(i);
+          const show = state.phonics.matchOpenFace || isSel || c.matched;
+          const cls = `match-card ${show ? "revealed" : ""} ${isSel ? "selected" : ""} ${c.matched ? "matched" : ""}`;
+          let inner = `<span style="font-size:1.8rem; color:#fff;">❓</span>`;
+          if (show) {
+            inner = c.type === "img"
+              ? `<div style="width:68px;height:68px;">${getItemSVG(c.wordId)}</div>`
+              : `<span style="font-size:1.6rem;">${c.word[0]}<span class="rhyme-part">${c.word.slice(1)}</span></span>`;
+          }
+          return `<button class="${cls}" data-action="match-pick" data-idx="${i}">${inner}</button>`;
+        }).join("");
+      }
+
+      function handleMatchPick(idx) {
+        if (state.phonics.lock) return;
+        const c = state.phonics.matchCards[idx];
+        if (!c || c.matched || state.phonics.selected.includes(idx)) return;
+
+        SFX.pop();
+        state.phonics.selected.push(idx);
+        renderMatchBoard();
+
+        if (state.phonics.selected.length === 2) {
+          state.phonics.lock = true;
+          const [a, b] = state.phonics.selected;
+          const ca = state.phonics.matchCards[a];
+          const cb = state.phonics.matchCards[b];
+
+          if (ca.wordId === cb.wordId && ca.type !== cb.type) {
+            ca.matched = true;
+            cb.matched = true;
+            state.phonics.matchedCount++;
+            state.phonics.selected = [];
+            state.phonics.lock = false;
+            SFX.correct();
+            speak(ca.word);
+            addStars(state.activeSquad, 1);
+            renderMatchBoard();
+            if (state.phonics.matchedCount === 6) {
+              SFX.fanfare();
+              Confetti.burst(60);
+              showToast("🎉 ALL 6 PHONICS PAIRS MATCHED!");
+            }
+          } else {
+            SFX.wrong();
+            Timers.setTimeout(() => {
+              state.phonics.selected = [];
+              state.phonics.lock = false;
+              renderMatchBoard();
+            }, 650);
+          }
+        }
+      }
+
+      /* =======================================================================
+         10. MODE 4: 5-BOX CROSSWORD RELAY
+         ======================================================================= */
+      function initCrossword() {
+        renderCrosswordTabs();
+        loadCrosswordPuzzle(state.crossword.puzzleIdx);
+      }
+
+      function renderCrosswordTabs() {
+        const tabs = document.getElementById("cw-puzzle-tabs");
+        if (!tabs) return;
+        tabs.innerHTML = CROSSWORD_PUZZLES.map((p, i) => `
+          <button class="btn ${i === state.crossword.puzzleIdx ? "btn-yellow" : ""}" style="padding:4px 9px; font-size:0.78rem;" data-action="cw-select-puzzle" data-idx="${i}">#${i + 1}</button>
+        `).join("");
+      }
+
+      function loadCrosswordPuzzle(idx) {
+        stopCrosswordTimer();
+        state.crossword.puzzleIdx = ((idx % CROSSWORD_PUZZLES.length) + CROSSWORD_PUZZLES.length) % CROSSWORD_PUZZLES.length;
+        state.crossword.filled = {};
+        state.crossword.completed = false;
+        state.crossword.elapsedMs = 0;
+
+        const p = CROSSWORD_PUZZLES[state.crossword.puzzleIdx];
+        state.crossword.selectedKey = `${p.cells[0].r},${p.cells[0].c}`;
+
+        renderCrosswordTabs();
+        updateStopwatchDisplay();
+        renderCrossword();
+      }
+
+      function renderCrossword() {
+        const p = CROSSWORD_PUZZLES[state.crossword.puzzleIdx];
+        const filledCount = Object.keys(state.crossword.filled).length;
+
+        /* Kid #1-#5 Baton Indicator */
+        const batons = document.getElementById("cw-batons");
+        if (batons) {
+          batons.innerHTML = [1, 2, 3, 4, 5].map(n => {
+            const cls = n <= filledCount ? "kid-pill done" : (n === filledCount + 1 ? "kid-pill current" : "kid-pill");
+            return `<span class="${cls}">Kid #${n}</span>`;
+          }).join("");
+        }
+
+        const status = document.getElementById("cw-status");
+        if (status) {
+          status.textContent = state.crossword.completed
+            ? `🎉 ${p.downWord.toUpperCase()} & ${p.acrossWord.toUpperCase()} SOLVED!`
+            : `Kid #${Math.min(5, filledCount + 1)}: Tap the letter for the glowing box!`;
+        }
+
+        const compBar = document.getElementById("cw-complete-bar");
+        if (compBar) compBar.style.display = state.crossword.completed ? "flex" : "none";
+
+        /* 4x4 Matrix (Row 0 / Col 0 clues + 5 Active Letter Boxes) */
+        const matrix = document.getElementById("cw-matrix");
+        if (matrix) {
+          let html = "";
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+              const key = `${r},${c}`;
+              const cell = p.cells.find(x => x.r === r && x.c === c);
+              if (p.downClue.r === r && p.downClue.c === c) {
+                html += `<button class="cw-clue" data-action="cw-clue-speak" data-word="${p.downWord}">${getItemSVG(p.downClue.img)}<span class="cw-arrow down">↓</span></button>`;
+              } else if (p.acrossClue.r === r && p.acrossClue.c === c) {
+                html += `<button class="cw-clue" data-action="cw-clue-speak" data-word="${p.acrossWord}">${getItemSVG(p.acrossClue.img)}<span class="cw-arrow right">→</span></button>`;
+              } else if (cell) {
+                const val = state.crossword.filled[key] || "";
+                const isSel = state.crossword.selectedKey === key && !val;
+                html += `<button class="cw-box ${val ? "filled" : ""} ${isSel ? "selected" : ""}" data-action="cw-select-cell" data-key="${key}">${val}</button>`;
+              } else {
+                html += `<div></div>`;
+              }
+            }
+          }
+          matrix.innerHTML = html;
+        }
+
+        /* Letter Keypad (unique needed letters + distractors) */
+        const keypad = document.getElementById("cw-keypad");
+        if (keypad) {
+          const letters = Array.from(new Set([...p.cells.map(x => x.letter), ...p.distractors])).sort();
+          keypad.innerHTML = letters.map(lt => `
+            <button class="letter-tile" data-action="cw-type-letter" data-letter="${lt}">${lt}</button>
+          `).join("");
+        }
+      }
+
+      function handleCrosswordLetter(letter, btnEl) {
+        if (state.crossword.completed) return;
+        const p = CROSSWORD_PUZZLES[state.crossword.puzzleIdx];
+        const cell = p.cells.find(x => `${x.r},${x.c}` === state.crossword.selectedKey);
+        if (!cell) return;
+
+        if (!state.crossword.timerRunning) startCrosswordTimer();
+
+        if (letter === cell.letter) {
+          state.crossword.filled[state.crossword.selectedKey] = letter;
+          SFX.pop();
+          const nextEmpty = p.cells.find(x => !state.crossword.filled[`${x.r},${x.c}`]);
+          if (nextEmpty) {
+            state.crossword.selectedKey = `${nextEmpty.r},${nextEmpty.c}`;
+          } else {
+            state.crossword.completed = true;
+            state.crossword.selectedKey = null;
+            stopCrosswordTimer();
+            SFX.fanfare();
+            Confetti.burst(55);
+            speak(`${p.downWord}! ${p.acrossWord}!`);
+          }
+          renderCrossword();
+        } else {
+          SFX.wrong();
+          if (btnEl) {
+            btnEl.classList.add("wrong");
+            Timers.setTimeout(() => btnEl.classList.remove("wrong"), 350);
+          }
+        }
+      }
+
+      function startCrosswordTimer() {
+        if (state.crossword.timerRunning) return;
+        state.crossword.timerRunning = true;
+        const start = Date.now() - state.crossword.elapsedMs;
+        const btn = document.getElementById("cw-timer-btn");
+        if (btn) btn.textContent = "⏸️ Pause";
+        state.crossword.timerId = Timers.setInterval(() => {
+          state.crossword.elapsedMs = Date.now() - start;
+          updateStopwatchDisplay();
+        }, 100);
+      }
+
+      function stopCrosswordTimer() {
+        Timers.clearInterval(state.crossword.timerId);
+        state.crossword.timerRunning = false;
+        const btn = document.getElementById("cw-timer-btn");
+        if (btn) btn.textContent = "▶️ Start";
+      }
+
+      function updateStopwatchDisplay() {
+        const el = document.getElementById("cw-timer");
+        if (el) el.textContent = (state.crossword.elapsedMs / 1000).toFixed(1).padStart(4, "0");
+      }
+
+      /* =======================================================================
+         11. MODE 5: BOSS FINALE — 20 KIDS VS. PHONICS MONSTER
+         ======================================================================= */
+      function initBoss(forceReset) {
+        if (forceReset || !state.boss.currentItem) {
+          state.boss.rescued = [];
+          state.boss.wobbles = 0;
+          state.boss.finished = false;
+          setupNextBossTurn();
+        } else {
+          renderBoss();
+        }
+      }
+
+      function setupNextBossTurn() {
+        const remaining = SCHOOL_ITEMS.filter(it => !state.boss.rescued.includes(it.id));
+        if (!remaining.length) {
+          state.boss.finished = true;
+          triggerVictory(true);
+          return;
+        }
+        state.boss.step = 1;
+        state.boss.stunned = false;
+        state.boss.currentItem = remaining[0];
+        state.boss.currentPhonics = PHONICS_WORDS[Math.floor(Math.random() * PHONICS_WORDS.length)];
+        const preps = ["in", "on", "under"];
+        state.boss.currentPrep = preps[Math.floor(Math.random() * preps.length)];
+        state.boss.currentContainer = state.boss.currentPrep === "in" ? "box" : (state.boss.currentPrep === "on" ? "table" : "chair");
+        renderBoss();
+      }
+
+      function renderBoss() {
+        const b = state.boss;
+        const hp = Math.max(0, 100 - b.rescued.length * 10);
+
+        const hpTxt = document.getElementById("boss-hp-text");
+        const hpFill = document.getElementById("boss-hp-fill");
+        const wobEl = document.getElementById("boss-wobbles");
+        const resCnt = document.getElementById("boss-rescued-count");
+        const shelf = document.getElementById("boss-treasure-icons");
+        const mArt = document.getElementById("boss-monster-art");
+        const taunt = document.getElementById("boss-taunt");
+        const stepPill = document.getElementById("boss-step-pill");
+        const sub = document.getElementById("boss-subtext");
+        const promptBox = document.getElementById("boss-prompt-box");
+        const choices = document.getElementById("boss-choices");
+
+        if (hpTxt) hpTxt.textContent = hp + "%";
+        if (hpFill) hpFill.style.width = hp + "%";
+        if (wobEl) wobEl.textContent = "❤️".repeat(b.wobbles) + "🤍".repeat(5 - b.wobbles) + ` (${b.wobbles}/5)`;
+        if (resCnt) resCnt.textContent = `${b.rescued.length} / 10`;
+
+        if (shelf) {
+          shelf.innerHTML = SCHOOL_ITEMS.map(it => `
+            <div class="t-slot ${b.rescued.includes(it.id) ? "rescued" : ""}" title="${it.label}">${getItemSVG(it.id)}</div>
+          `).join("");
+        }
+
+        if (mArt) {
+          mArt.className = "monster-wrap " + (b.stunned ? "stunned" : "");
+          mArt.innerHTML = getMonsterSVG(b.stunned ? "stunned" : "normal");
+        }
+
+        if (b.step === 1 && b.currentPhonics) {
+          if (taunt) taunt.textContent = '"MWAHAHA! Solve my phonics shield!"';
+          if (stepPill) stepPill.textContent = "⚡ STEP 1: STUN THE MONSTER!";
+          if (sub) sub.textContent = "All 20 kids shout the phonics word together to STUN the Monster!";
+          if (promptBox) promptBox.innerHTML = `<div style="width:140px;height:140px;">${getItemSVG(b.currentPhonics.id)}</div>`;
+
+          const others = PHONICS_WORDS.filter(w => w.id !== b.currentPhonics.id).sort(() => Math.random() - 0.5).slice(0, 2);
+          const opts = [b.currentPhonics, ...others].sort(() => Math.random() - 0.5);
+          if (choices) {
+            choices.innerHTML = opts.map((w, i) => `
+              <button class="choice-btn" data-action="boss-step1" data-word="${w.id}" style="font-size:1.5rem; padding:14px 8px;">
+                <span>${i + 1}. ${w.word[0]}<span class="rhyme-part">${w.word.slice(1)}</span></span>
+              </button>
+            `).join("");
+          }
+        } else if (b.step === 2 && b.currentItem) {
+          if (taunt) taunt.textContent = '"UGH!! I AM STUNNED! DON\'T TAKE IT!"';
+          if (stepPill) stepPill.textContent = "🎒 STEP 2: RESCUE THE ITEM!";
+          if (sub) sub.textContent = `All 20 kids ask: "Where is my ${b.currentItem.label}?"`;
+          if (promptBox) promptBox.innerHTML = `<div style="width:100%;max-width:290px;height:175px;">${buildPrepositionSceneSVG(b.currentItem.id, b.currentPrep, b.currentContainer)}</div>`;
+
+          if (choices) {
+            choices.innerHTML = `
+              <button class="choice-btn prep-in" data-action="boss-step2" data-prep="in"><span>1. IN</span></button>
+              <button class="choice-btn prep-on" data-action="boss-step2" data-prep="on"><span>2. ON</span></button>
+              <button class="choice-btn prep-under" data-action="boss-step2" data-prep="under"><span>3. UNDER</span></button>
+            `;
+          }
+        }
+      }
+
+      function triggerMonsterRoar() {
+        SFX.roar();
+        const flash = document.getElementById("roar-flash");
+        if (flash) {
+          flash.classList.add("active");
+          Timers.setTimeout(() => flash.classList.remove("active"), 380);
+        }
+        const ch = FREEZE_CHALLENGES[Math.floor(Math.random() * FREEZE_CHALLENGES.length)];
+        const txt = document.getElementById("roar-challenge-text");
+        if (txt) txt.textContent = ch;
+        speak("Roar! Freeze!");
+        openModal("modal-roar");
+      }
+
+      function triggerVictory(kidsWon) {
+        SFX.fanfare();
+        if (kidsWon) Confetti.burst(90);
+        const title = document.getElementById("vic-title");
+        const sub = document.getElementById("vic-sub");
+        const art = document.getElementById("vic-monster-art");
+        const pod = document.getElementById("vic-podium");
+
+        if (title) title.textContent = kidsWon ? "20 KIDS WIN!! MONSTER DEFEATED!" : "MONSTER ESCAPED! TRY AGAIN!";
+        if (sub) sub.textContent = kidsWon ? "All 10 school items rescued! SSS-Tier English Champions!" : "5 Wobbles reached! Shake it off and rematch!";
+        if (art) art.innerHTML = getMonsterSVG(kidsWon ? "defeated" : "normal");
+        if (pod) {
+          pod.innerHTML = SQUADS.map(sq => `
+            <div class="podium-col" style="background:${sq.bg};">
+              <div style="font-weight:900; font-size:0.88rem;">${sq.name}</div>
+              <div style="font-size:1.35rem; font-weight:900; margin-top:4px;">⭐ ${sq.stars}</div>
+            </div>
+          `).join("");
+        }
+        openModal("modal-victory");
+      }
+
+      /* =======================================================================
+         12. CLASSROOM SPINNER (#1-#5 + VOICE CHALLENGE)
+         ======================================================================= */
+      function runSpinner() {
+        openModal("modal-spinner");
+        const numEl = document.getElementById("spin-num-val");
+        const voiceEl = document.getElementById("spin-voice-val");
+        let ticks = 0;
+        const id = Timers.setInterval(() => {
+          ticks++;
+          const n = Math.floor(Math.random() * 5) + 1;
+          const v = VOICE_CHALLENGES[Math.floor(Math.random() * VOICE_CHALLENGES.length)];
+          if (numEl) numEl.textContent = "#" + n;
+          if (voiceEl) voiceEl.textContent = v.label;
+          SFX.tick();
+          if (ticks >= 12) {
+            Timers.clearInterval(id);
+            state.voice = v;
+            SFX.correct();
+            speak(`Number ${n}!`);
+          }
+        }, 70);
+      }
+
+      /* =======================================================================
+         13. CENTRALIZED EVENT DELEGATION (ZERO INLINE ONCLICK)
+         ======================================================================= */
+      document.addEventListener("click", function (e) {
+        const btn = e.target.closest("[data-action]");
+        if (!btn) return;
+        const action = btn.dataset.action;
+
+        switch (action) {
+          case "nav":
+            switchScreen(btn.dataset.target);
+            break;
+          case "select-squad":
+            state.activeSquad = Number(btn.dataset.squad) || 0;
+            SFX.pop();
+            renderSquadBar();
+            break;
+          case "adj-star":
+            e.stopPropagation();
+            addStars(Number(btn.dataset.squad), Number(btn.dataset.delta));
+            break;
+          case "open-spinner":
+          case "run-spinner":
+            runSpinner();
+            break;
+          case "open-guide":
+            SFX.pop();
+            openModal("modal-guide");
+            break;
+          case "close-modals":
+            SFX.pop();
+            closeModals();
+            break;
+          case "reset-scores":
+            SQUADS.forEach(s => { s.stars = 0; });
+            SFX.pop();
+            renderSquadBar();
+            showToast("⭐ All Squad Scores Reset!");
+            break;
+          case "toggle-sound":
+            state.audioEnabled = !state.audioEnabled;
+            btn.textContent = state.audioEnabled ? "🔊" : "🔇";
+            btn.classList.toggle("btn-green", state.audioEnabled);
+            btn.classList.toggle("btn-red", !state.audioEnabled);
+            if (state.audioEnabled) SFX.pop();
+            break;
+          case "toggle-fullscreen":
+            try {
+              if (!document.fullscreenElement) {
+                if (document.documentElement.requestFullscreen) {
+                  document.documentElement.requestFullscreen().catch(() => {});
+                }
+              } else if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+              }
+            } catch (_) {}
+            break;
+
+          /* Mode 1: Warm-Up */
+          case "wu-filter":
+            state.warmup.filter = btn.dataset.filter;
+            SFX.pop();
+            initWarmup();
+            break;
+          case "wu-prev":
+            state.warmup.idx--;
+            SFX.pop();
+            renderWarmup();
+            break;
+          case "wu-next":
+            state.warmup.idx++;
+            SFX.pop();
+            renderWarmup();
+            break;
+          case "wu-toggle-word":
+            state.warmup.hideWord = !state.warmup.hideWord;
+            SFX.pop();
+            renderWarmup();
+            break;
+          case "wu-shuffle":
+            state.warmup.deck.sort(() => Math.random() - 0.5);
+            state.warmup.idx = 0;
+            SFX.pop();
+            renderWarmup();
+            break;
+          case "wu-speak": {
+            const cur = state.warmup.deck[state.warmup.idx];
+            if (cur) { SFX.pop(); speak(cur.say); }
+            break;
+          }
+          case "wu-jump": {
+            state.warmup.idx = Number(btn.dataset.idx) || 0;
+            SFX.pop();
+            renderWarmup();
+            const cur = state.warmup.deck[state.warmup.idx];
+            if (cur) speak(cur.say);
+            break;
+          }
+
+          /* Mode 2: Hide & Seek */
+          case "hs-curtain":
+            startHideSeekCurtain();
+            break;
+          case "hs-curtain-skip":
+            Timers.clearInterval(state.hideseek.curtainInterval);
+            loadHideSeekRound(state.hideseek.idx + 1);
+            break;
+          case "hs-speak": {
+            const sc = HIDESEEK_SCENES[state.hideseek.idx];
+            const item = SCHOOL_ITEMS.find(x => x.id === sc.item);
+            if (item) speak(`Where is my ${item.say}?`, state.voice);
+            break;
+          }
+          case "hs-next":
+            loadHideSeekRound(state.hideseek.idx + 1);
+            break;
+          case "hs-next-turn":
+            nextSquadTurn();
+            loadHideSeekRound(state.hideseek.idx + 1);
+            break;
+          case "hs-pick":
+            handleHideSeekPick(btn.dataset.prep, btn);
+            break;
+          case "hs-chant-bonus":
+            addStars(state.activeSquad, 2);
+            SFX.fanfare();
+            Confetti.burst(55);
+            showToast(`📣 SUPER CHANT! ${SQUADS[state.activeSquad].name} +2 ★!`);
+            nextSquadTurn();
+            loadHideSeekRound(state.hideseek.idx + 1);
+            break;
+
+          /* Mode 3: Phonics */
+          case "ph-tab":
+            SFX.pop();
+            setPhonicsTab(btn.dataset.tab);
+            break;
+          case "blitz-chop":
+            runSoundChop();
+            break;
+          case "chop-letter": {
+            const idx = Number(btn.dataset.idx);
+            const cur = state.phonics.current;
+            if (cur && cur.letters[idx]) {
+              btn.textContent = cur.letters[idx];
+              btn.classList.add("lit");
+              SFX.chop(idx);
+              speak(cur.sounds[idx], { rate: 0.8 });
+            }
+            break;
+          }
+          case "blitz-pick":
+            handleBlitzPick(btn.dataset.word, btn);
+            break;
+          case "blitz-next":
+            nextSquadTurn();
+            loadNextBlitz();
+            break;
+          case "match-toggle-mode":
+            state.phonics.matchOpenFace = !state.phonics.matchOpenFace;
+            SFX.pop();
+            buildMatchBoard();
+            break;
+          case "match-new":
+            SFX.pop();
+            buildMatchBoard();
+            break;
+          case "match-pick":
+            handleMatchPick(Number(btn.dataset.idx));
+            break;
+
+          /* Mode 4: Crossword */
+          case "cw-select-puzzle":
+            SFX.pop();
+            loadCrosswordPuzzle(Number(btn.dataset.idx));
+            break;
+          case "cw-clue-speak":
+            SFX.pop();
+            speak(btn.dataset.word);
+            break;
+          case "cw-speak": {
+            const p = CROSSWORD_PUZZLES[state.crossword.puzzleIdx];
+            speak(`${p.downWord}, and ${p.acrossWord}!`);
+            break;
+          }
+          case "cw-select-cell":
+            state.crossword.selectedKey = btn.dataset.key;
+            SFX.pop();
+            renderCrossword();
+            break;
+          case "cw-type-letter":
+            handleCrosswordLetter(btn.dataset.letter, btn);
+            break;
+          case "cw-hint": {
+            const p = CROSSWORD_PUZZLES[state.crossword.puzzleIdx];
+            const c = p.cells.find(x => `${x.r},${x.c}` === state.crossword.selectedKey);
+            if (c) {
+              showToast(`💡 Hint: Try the letter "${c.letter.toUpperCase()}"!`);
+              speak(c.letter);
+            }
+            break;
+          }
+          case "cw-reset":
+            SFX.pop();
+            loadCrosswordPuzzle(state.crossword.puzzleIdx);
+            break;
+          case "cw-timer-toggle":
+            if (state.crossword.timerRunning) stopCrosswordTimer();
+            else startCrosswordTimer();
+            break;
+          case "cw-timer-reset":
+            stopCrosswordTimer();
+            state.crossword.elapsedMs = 0;
+            updateStopwatchDisplay();
+            break;
+          case "cw-cheer":
+            addStars(state.activeSquad, 3);
+            SFX.fanfare();
+            Confetti.burst(65);
+            showToast(`🏁 LOCK-IN CHEER! ${SQUADS[state.activeSquad].name} +3 ★!`);
+            nextSquadTurn();
+            loadCrosswordPuzzle(state.crossword.puzzleIdx + 1);
+            break;
+
+          /* Mode 5: Boss */
+          case "boss-restart":
+            SFX.pop();
+            initBoss(true);
+            break;
+          case "boss-restart-close":
+            closeModals();
+            initBoss(true);
+            break;
+          case "vic-home":
+            closeModals();
+            switchScreen("home");
+            break;
+          case "boss-roar":
+            triggerMonsterRoar();
+            break;
+          case "roar-safe":
+            closeModals();
+            SFX.correct();
+            showToast("🧊 Ice-Cold Statues! Zero Wobbles!");
+            break;
+          case "roar-wobble":
+            closeModals();
+            state.boss.wobbles = Math.min(5, state.boss.wobbles + 1);
+            SFX.wrong();
+            renderBoss();
+            if (state.boss.wobbles >= 5) Timers.setTimeout(() => triggerVictory(false), 350);
+            break;
+          case "boss-speak":
+            if (state.boss.step === 1 && state.boss.currentPhonics) speak(state.boss.currentPhonics.word);
+            else if (state.boss.currentItem) speak(`Where is my ${state.boss.currentItem.say}?`);
+            break;
+          case "boss-step1":
+            if (state.boss.currentPhonics && btn.dataset.word === state.boss.currentPhonics.id) {
+              SFX.correct();
+              state.boss.stunned = true;
+              state.boss.step = 2;
+              showToast("⚡ MONSTER STUNNED! NOW RESCUE THE ITEM!");
+              renderBoss();
+            } else {
+              SFX.wrong();
+              btn.classList.add("wrong");
+              Timers.setTimeout(() => btn.classList.remove("wrong"), 350);
+            }
+            break;
+          case "boss-step2":
+            if (btn.dataset.prep === state.boss.currentPrep && state.boss.currentItem) {
+              SFX.fanfare();
+              Confetti.burst(42);
+              state.boss.rescued.push(state.boss.currentItem.id);
+              addStars(state.activeSquad, 1);
+              nextSquadTurn();
+              showToast(`🎒 RESCUED ${state.boss.currentItem.label.toUpperCase()}!`);
+              Timers.setTimeout(setupNextBossTurn, 650);
+            } else {
+              SFX.wrong();
+              btn.classList.add("wrong");
+              Timers.setTimeout(() => btn.classList.remove("wrong"), 350);
+            }
+            break;
+        }
+      });
+
+      /* =======================================================================
+         14. KEYBOARD SHORTCUTS & DEFENSIVE PS5 DUALSENSE GAMEPAD LOOP
+         ======================================================================= */
+      window.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") { closeModals(); return; }
+        if (e.key.toLowerCase() === "r") { runSpinner(); return; }
+        if (e.code === "Space" || e.key === "Enter") {
+          if (state.screen === "hideseek" && state.hideseek.answered) {
+            e.preventDefault();
+            nextSquadTurn();
+            loadHideSeekRound(state.hideseek.idx + 1);
+          } else if (state.screen === "phonics" && state.phonics.solved) {
+            e.preventDefault();
+            nextSquadTurn();
+            loadNextBlitz();
+          }
+          return;
+        }
+        if (["1", "2", "3", "4"].includes(e.key)) {
+          const i = Number(e.key) - 1;
+          let sel = null;
+          if (state.screen === "hideseek") sel = "#hs-choices .choice-btn";
+          else if (state.screen === "phonics" && state.phonics.tab === "blitz") sel = "#blitz-options .choice-btn";
+          else if (state.screen === "boss") sel = "#boss-choices .choice-btn";
+          if (sel) {
+            const list = document.querySelectorAll(sel);
+            if (list[i]) list[i].click();
+          }
+        }
+      });
+
+      function rumbleGamepad(duration, weak, strong) {
+        try {
+          if (!navigator.getGamepads) return;
+          const pads = navigator.getGamepads();
+          const gp = Array.from(pads || []).find(Boolean);
+          if (gp && gp.vibrationActuator && typeof gp.vibrationActuator.playEffect === "function") {
+            gp.vibrationActuator.playEffect("dual-rumble", {
+              duration, weakMagnitude: weak, strongMagnitude: strong
+            }).catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      const gpPrev = {};
+      function pollGamepad() {
+        try {
+          if (navigator.getGamepads) {
+            const pads = navigator.getGamepads();
+            const gp = Array.from(pads || []).find(Boolean);
+            const pill = document.getElementById("gp-status");
+            if (gp) {
+              if (!state.gpConnected) {
+                state.gpConnected = true;
+                if (pill) { pill.classList.add("connected"); pill.textContent = "🎮 PS5 Ready"; }
+                showToast("🎮 PS5 DualSense Connected!");
+              }
+              const down = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+              const edge = (k, v) => { const w = !!gpPrev[k]; gpPrev[k] = v; return v && !w; };
+
+              const scope = document.querySelector(".modal-backdrop.open") || document.querySelector(".screen.active");
+              const items = scope ? Array.from(scope.querySelectorAll(".mode-card, .choice-btn, .letter-tile, .match-card, .btn")).filter(el => el.offsetParent !== null) : [];
+
+              if (edge("l", down(14) || gp.axes[0] < -0.55) || edge("u", down(12) || gp.axes[1] < -0.55)) {
+                state.gpFocusIdx--;
+                document.querySelectorAll(".gp-focus").forEach(el => el.classList.remove("gp-focus"));
+                if (items.length) {
+                  state.gpFocusIdx = ((state.gpFocusIdx % items.length) + items.length) % items.length;
+                  items[state.gpFocusIdx].classList.add("gp-focus");
+                }
+              }
+              if (edge("r", down(15) || gp.axes[0] > 0.55) || edge("d", down(13) || gp.axes[1] > 0.55)) {
+                state.gpFocusIdx++;
+                document.querySelectorAll(".gp-focus").forEach(el => el.classList.remove("gp-focus"));
+                if (items.length) {
+                  state.gpFocusIdx = ((state.gpFocusIdx % items.length) + items.length) % items.length;
+                  items[state.gpFocusIdx].classList.add("gp-focus");
+                }
+              }
+              if (edge("x", down(0)) && items[state.gpFocusIdx]) items[state.gpFocusIdx].click();
+              if (edge("o", down(1))) { closeModals(); }
+              if (edge("sq", down(2))) runSpinner();
+              if (edge("l1", down(4))) { state.activeSquad = (state.activeSquad + 3) % 4; renderSquadBar(); }
+              if (edge("r1", down(5))) { state.activeSquad = (state.activeSquad + 1) % 4; renderSquadBar(); }
+            }
+          }
+        } catch (_) {}
+        requestAnimationFrame(pollGamepad);
+      }
+
+      /* =======================================================================
+         15. INITIALIZE APP
+         ======================================================================= */
+      window.addEventListener("load", function () {
+        const floaters = document.getElementById("home-floaters");
+        if (floaters) {
+          floaters.innerHTML = `
+            <div class="floater-box">${getItemSVG("backpack")}</div>
+            <div class="floater-box">${getItemSVG("water_bottle")}</div>
+            <div class="floater-box">${getMonsterSVG("normal")}</div>
+          `;
+        }
+        const m0 = document.getElementById("icon-m0");
+        const m1 = document.getElementById("icon-m1");
+        const m2 = document.getElementById("icon-m2");
+        const m3 = document.getElementById("icon-m3");
+        const m4 = document.getElementById("icon-m4");
+        if (m0) m0.innerHTML = getItemSVG("sticker");
+        if (m1) m1.innerHTML = getItemSVG("water_bottle");
+        if (m2) m2.innerHTML = getItemSVG("peg");
+        if (m3) m3.innerHTML = getItemSVG("hen");
+        if (m4) m4.innerHTML = getMonsterSVG("normal");
+
+        renderSquadBar();
+        requestAnimationFrame(pollGamepad);
+      });
+    })();
+  </script>
+</body>
+</html>
